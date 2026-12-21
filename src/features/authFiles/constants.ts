@@ -17,6 +17,7 @@ import iconVertex from '@/assets/icons/vertex.svg';
 import type { AuthFileItem, ResolvedTheme, ThemeColors } from '@/types';
 import { normalizeOAuthProviderKey } from '@/utils/providerKeys';
 import { parseTimestamp } from '@/utils/timestamp';
+import { readUpstreamStatus } from '@/utils/upstreamStatus';
 import { TYPE_COLORS } from '@/utils/quota';
 import { fileNeedsRecoverySignIn } from './recoveryValue';
 
@@ -143,26 +144,31 @@ export const HEALTHY_AUTH_FILE_STATUS_MESSAGES = new Set([
   'available',
 ]);
 
-/** 是否存在非健康的 status_message（卡片告警态 / 谱条琥珀色共用判定）。 */
-export const hasAuthFileStatusWarning = (file: AuthFileItem): boolean => {
-  const message = getAuthFileStatusMessage(file);
-  return Boolean(message) && !HEALTHY_AUTH_FILE_STATUS_MESSAGES.has(message.toLowerCase());
+/** Keep the raw status searchable, but share one verdict across the card, pulse and filter. */
+export const authFileStatus = (file: AuthFileItem) => {
+  const status = typeof file.status === 'string' ? file.status.trim().toLowerCase() : '';
+  const raw = file['status_message'] ?? file.statusMessage;
+  const { temporary, message } = readUpstreamStatus(raw);
+  const hasMessage = raw != null && (typeof raw !== 'string' || raw.trim() !== '');
+  // A transient model failure can also set status=error and unavailable=true.
+  // The cooldown has its own countdown. The last error may outlive that timer.
+  const records = file.cooldownSnapshot?.records;
+  const otherRestriction = records?.some((record) => record.reason !== 'transient_error');
+  const temporarilyUnavailable =
+    !otherRestriction && (temporary || (!hasMessage && Boolean(records?.length)));
+  const warning =
+    hasMessage && !temporary && !HEALTHY_AUTH_FILE_STATUS_MESSAGES.has(message.toLowerCase());
+  const problem =
+    file.disabled !== true &&
+    status !== 'disabled' &&
+    (fileNeedsRecoverySignIn(file) ||
+      file.quotaBlocked === true ||
+      warning ||
+      ((file.unavailable === true || status === 'error') && !temporarilyUnavailable));
+  return { problem, warning, message: warning ? message : '' };
 };
 
-/**
- * 是否为需要用户处理的问题凭证。
- * 主动停用是独立状态，不应进入“问题”筛选或“删除问题凭证”的批量操作。
- */
-export const isProblemAuthFile = (file: AuthFileItem): boolean => {
-  const status = typeof file.status === 'string' ? file.status.trim().toLowerCase() : '';
-  if (file.disabled === true || status === 'disabled') return false;
-  return (
-    fileNeedsRecoverySignIn(file) ||
-    file.unavailable === true ||
-    status === 'error' ||
-    hasAuthFileStatusWarning(file)
-  );
-};
+export const isProblemAuthFile = (file: AuthFileItem): boolean => authFileStatus(file).problem;
 
 export const getTypeLabel = (t: TFunction, type: string): string => {
   const providerKey = normalizeProviderKey(type);

@@ -78,6 +78,7 @@ export interface AuthFileItem {
   runtimeOnly?: boolean | string;
   disabled?: boolean;
   unavailable?: boolean;
+  quotaBlocked?: boolean;
   status?: string;
   statusMessage?: string;
   lastRefresh?: string | number;

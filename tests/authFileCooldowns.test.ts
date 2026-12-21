@@ -8,6 +8,7 @@ import { apiClient } from '../src/services/api/client';
 import {
   cooldownReasonKey,
   cooldownRemainingSeconds,
+  nextCredentialPollMs,
   summarizeCooldowns,
 } from '../src/features/authFiles/cooldowns';
 import { AuthFileCooldownSection } from '../src/features/authFiles/components/AuthFileCooldownSection';
@@ -259,6 +260,24 @@ describe('cooldown section rendering', () => {
     const pending = render(snapshot, { onReset: () => {}, resetting: true });
     expect(pending).toContain('disabled=""');
     expect(pending).toContain('loading-spinner');
+  });
+
+  test('rechecks the first upstream cooldown once and retires its elapsed row', () => {
+    const temporary = { ...modelRecord, reason: 'transient_error', http_status: 502 };
+    const files = [32, 7, 7].map((seconds) => ({
+      name: String(seconds),
+      type: 'codex',
+      cooldownSnapshot: normalize([{ ...temporary, remaining_seconds: seconds }]),
+    }));
+    expect(nextCredentialPollMs(files, receivedAtMs)).toBe(7250);
+    expect(nextCredentialPollMs(files, receivedAtMs + 7200)).toBe(25050);
+    expect(nextCredentialPollMs(files, receivedAtMs + 33000)).toBe(240000);
+    const expired = { ...normalize([temporary])!, receivedAtMs: receivedAtMs - 100_000 };
+    expect(render(expired)).toBe('');
+    const mixed = normalize([temporary, { ...modelRecord, remaining_seconds: 3600 }])!;
+    const markup = render({ ...mixed, receivedAtMs: receivedAtMs - 100_000 });
+    expect(markup).not.toContain(i18n.t('auth_files.cooldown_reason_transient_error'));
+    expect(markup).toContain(i18n.t('auth_files.cooldown_reason_quota'));
   });
 
   test('shows elapsed / refresh confirmation and safely escapes model keys', () => {

@@ -1,4 +1,4 @@
-import type { AuthFileCooldown, AuthFileCooldownSnapshot } from '@/types/authFile';
+import type { AuthFileCooldown, AuthFileCooldownSnapshot, AuthFileItem } from '@/types/authFile';
 
 const REASON_KEYS: Record<string, string> = {
   quota: 'auth_files.cooldown_reason_quota',
@@ -16,6 +16,22 @@ export function cooldownReasonKey(reason: string): string {
   return Object.prototype.hasOwnProperty.call(REASON_KEYS, reason)
     ? REASON_KEYS[reason]
     : 'auth_files.cooldown_reason_unknown';
+}
+
+// One list read for the entire page. Let the normal four-minute poll handle later
+// timers, and never reschedule from an elapsed snapshot if that read fails.
+export function nextCredentialPollMs(files: AuthFileItem[], nowMs: number) {
+  let delay = 240_000;
+  for (const file of files) {
+    const snapshot = file.cooldownSnapshot;
+    if (!snapshot?.records) continue;
+    for (const record of snapshot.records) {
+      if (record.reason !== 'transient_error') continue;
+      const remaining = snapshot.receivedAtMs + record.remainingSeconds * 1000 - nowMs;
+      if (remaining > 0) delay = Math.min(delay, remaining + 250);
+    }
+  }
+  return delay;
 }
 
 export function cooldownRemainingSeconds(

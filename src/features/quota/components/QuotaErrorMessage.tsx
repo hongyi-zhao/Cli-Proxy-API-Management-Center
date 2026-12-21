@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { googleAccountsUrl } from '@/services/api/antigravityValidation';
 import { resolveQuotaErrorMessage } from '@/utils/quota';
+import { readUpstreamStatus } from '@/utils/upstreamStatus';
 import type { QuotaCardState } from '../providers';
 
 export function QuotaErrorMessage({
@@ -11,7 +12,10 @@ export function QuotaErrorMessage({
   i18nPrefix: string;
 }) {
   const { t } = useTranslation();
-  const fallback = quota.error || t('common.unknown_error');
+  const status = readUpstreamStatus(quota.error);
+  const fallback = status.temporary
+    ? t('auth_files.cooldown_reason_transient_error')
+    : status.message || t('common.unknown_error');
   const message = quota.validation
     ? fallback
     : resolveQuotaErrorMessage(t, quota.errorStatus, fallback);

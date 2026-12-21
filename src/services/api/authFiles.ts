@@ -316,6 +316,7 @@ const normalizeAuthFileEntry = (
   return {
     ...entry,
     recovery: normalizeCredentialRecovery(entry),
+    quotaBlocked: readBooleanField(entry.quota_blocked ?? entry.quotaBlocked),
     siwcBindSupported: entry.siwc_bind_supported === true,
     useSiwc: entry.use_siwc === true,
     siwcBound: entry.siwc_bound === true,

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { useInterval } from '@/hooks/useInterval';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useRevealOnScroll } from '@/hooks/motion';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
@@ -23,6 +22,7 @@ import {
   type ResolvedTheme,
 } from '@/features/authFiles/constants';
 import { apiClient } from '@/services/api/client';
+import { nextCredentialPollMs } from './cooldowns';
 import { CredentialRecoveryDialog } from './components/CredentialRecoveryDialog';
 import { AuthFileCard } from '@/features/authFiles/components/AuthFileCard';
 import { AuthFileDetailsSheet } from '@/features/authFiles/components/AuthFileDetailsSheet';
@@ -387,12 +387,16 @@ export function AuthFilesPage() {
     loadModelAlias();
   }, [isCurrentLayer, loadFiles, loadExcluded, loadModelAlias]);
 
-  useInterval(
-    () => {
-      void loadFiles({ background: true }).catch(() => {});
-    },
-    isCurrentLayer ? 240_000 : null
-  );
+  useEffect(() => {
+    if (!isCurrentLayer || loading || refreshing || disableControls) return;
+    const timer = window.setTimeout(
+      () => {
+        void loadFiles({ background: true });
+      },
+      nextCredentialPollMs(files, Date.now())
+    );
+    return () => window.clearTimeout(timer);
+  }, [isCurrentLayer, loading, refreshing, disableControls, files, loadFiles]);
 
   /* ---------- 过滤 / 排序 / 分页 memos ---------- */
 

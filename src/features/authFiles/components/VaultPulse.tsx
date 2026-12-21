@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties } from 'react';
 import type { AuthFileItem } from '@/types';
-import { hasAuthFileStatusWarning } from '@/features/authFiles/constants';
+import { authFileStatus } from '@/features/authFiles/constants';
 import type { AuthFileStatusBarData } from '@/features/authFiles/hooks/useAuthFilesStatusBarCache';
 import styles from './VaultPulse.module.scss';
 
@@ -44,9 +44,10 @@ export function VaultPulse({ files, statusBarCache }: VaultPulseProps) {
       files.slice(0, MAX_BARS).map((file) => {
         const disabled = file.disabled === true;
         let state: PulseState;
-        if (file.unavailable === true) {
+        const { problem, warning } = authFileStatus(file);
+        if (file.unavailable === true && problem) {
           state = 'problem';
-        } else if (hasAuthFileStatusWarning(file)) {
+        } else if (warning || problem) {
           state = 'warning';
         } else {
           const authIndexKey = typeof file.authIndex === 'string' ? file.authIndex : null;

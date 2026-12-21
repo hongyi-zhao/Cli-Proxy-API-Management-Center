@@ -54,7 +54,16 @@ function CooldownDetails({
 }) {
   const { t, i18n } = useTranslation();
   const now = useSyncExternalStore(clock.subscribe, clock.getSnapshot, clock.getSnapshot);
-  const { rows, modelCount, credentialWide, earliestSeconds } = summarizeCooldowns(snapshot, now);
+  const {
+    rows: timers,
+    modelCount,
+    credentialWide,
+    earliestSeconds,
+  } = summarizeCooldowns(snapshot, now);
+  const rows = timers.filter(
+    ({ record, remainingSeconds }) => remainingSeconds > 0 || record.reason !== 'transient_error'
+  );
+  if (!rows.length) return null;
   const elapsed = earliestSeconds === 0;
   const duration = (seconds: number) => {
     if (seconds < 60) return t('auth_files.cooldown_seconds', { count: seconds });
