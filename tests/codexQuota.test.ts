@@ -192,6 +192,54 @@ describe('Codex account credits', () => {
 });
 
 describe('Codex live subscription renewal', () => {
+  test('updates live windows without repeating detail reads or crossing account identities', async () => {
+    const file = {
+      name: 'quota.json',
+      type: 'codex',
+      auth_index: 'test',
+      chatgpt_account_id: 'first',
+    };
+    let usage = 0;
+    let subscription = 0;
+    let grants = 0;
+    let count = 0;
+    apiCallApi.request = async ({ url }) => {
+      if (url === CODEX_USAGE_URL) {
+        return result(200, {
+          plan_type: 'pro',
+          rate_limit: { primary_window: { used_percent: ++usage, limit_window_seconds: 604800 } },
+          rate_limit_reset_credits: { available_count: count },
+        });
+      }
+      if (url === CODEX_RATE_LIMIT_RESET_CREDITS_URL) {
+        grants++;
+        return result(200, { available_count: count, credits: [] });
+      }
+      if (url.startsWith(CODEX_SUBSCRIPTION_URL)) {
+        subscription++;
+        return result(200, { active_until: '2026-09-03T13:27:01Z' });
+      }
+      throw new Error('Unexpected URL');
+    };
+    const initial = CODEX_CONFIG.buildSuccessState(await CODEX_CONFIG.fetchQuota(file, t));
+    const next = await CODEX_CONFIG.fetchQuota(file, t, initial);
+    expect(next.windows[0].usedPercent).toBe(2);
+    expect(next.subscriptionActiveUntil).toBe(initial.subscriptionActiveUntil);
+    expect([usage, subscription, grants]).toEqual([2, 1, 1]);
+    count = 1;
+    const updated = await CODEX_CONFIG.fetchQuota(file, t, initial);
+    expect(updated.rateLimitResetCreditsAvailableCount).toBe(1);
+    expect([usage, subscription, grants]).toEqual([3, 1, 2]);
+    await CODEX_CONFIG.fetchQuota({ ...file, auth_index: 'changed' }, t, initial);
+    await CODEX_CONFIG.fetchQuota({ ...file, chatgpt_account_id: 'second' }, t, initial);
+    const expired = {
+      ...initial,
+      detailsSource: { ...initial.detailsSource!, startedAt: Date.now() - 60_001 },
+    };
+    await CODEX_CONFIG.fetchQuota(file, t, expired);
+    expect([usage, subscription, grants]).toEqual([6, 4, 5]);
+  });
+
   test('prefers the live active_until and sends the encoded account ID', async () => {
     const requests: ApiCallRequest[] = [];
     apiCallApi.request = async (payload) => {

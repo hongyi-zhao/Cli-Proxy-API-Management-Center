@@ -301,6 +301,8 @@ export interface CodexQuotaWindow {
 export interface CodexQuotaState {
   status: 'idle' | 'loading' | 'success' | 'error';
   windows: CodexQuotaWindow[];
+  /** Scope the optional subscription and reset-credit details to this exact account. */
+  detailsSource?: { authIndex: string; accountId: string | null; startedAt: number };
   planType?: string | null;
   subscriptionActiveUntil?: string | number | null;
   creditBalance?: string | null;

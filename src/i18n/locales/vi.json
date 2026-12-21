@@ -1637,6 +1637,8 @@
     "hide_details": "Ẩn chi tiết"
   },
   "quota_management": {
+    "next_check": "Kiểm tra sau {{duration}}",
+    "checking": "Đang kiểm tra…",
     "open_verification_link": "Mở liên kết xác minh",
     "title": "Quản lý Quota",
     "sort_label": "Sắp xếp",

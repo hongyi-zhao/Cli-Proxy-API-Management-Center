@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { useQuotaActions } from '@/features/quota/hooks/useQuotaActions';
 import { QUOTA_ADAPTERS, type QuotaCardState } from '@/features/quota/providers';
-import { quotaRefreshDelay } from '@/features/quota/refreshPolicy';
+import { nextCodexCheck, quotaRefreshDelay } from '@/features/quota/refreshPolicy';
 import { useNotificationStore, useQuotaStore } from '@/stores';
 
 const initial = useQuotaStore.getState();
@@ -37,6 +37,21 @@ test('load immediately on first view, reuse fresh results, catch up once after s
   expect(quotaRefreshDelay(result, 500)).toBe(60_000);
 });
 
+test('Codex uses request starts, skips missed ticks and handles clock corrections', () => {
+  const state = {
+    status: 'success',
+    checkedAt: 3200,
+    nextCheckAt: nextCodexCheck(1000, 3200),
+  } as const;
+  expect(quotaRefreshDelay(state, 3200)).toBe(12800);
+  expect(quotaRefreshDelay(state, 15999)).toBe(1);
+  expect(quotaRefreshDelay(state, 16000)).toBe(0);
+  expect(quotaRefreshDelay(state, 11000, 9000)).toBe(0);
+  expect(quotaRefreshDelay(state, 10)).toBe(0);
+  expect(nextCodexCheck(1000, 17000)).toBe(32000);
+  expect(nextCodexCheck(2000, 1000)).toBe(16000);
+});
+
 test.each([401, 403, 429, 503])('limit retries after HTTP %d', (errorStatus) => {
   const result = { status: 'error', errorStatus, checkedAt: 1000 } as const;
   expect(quotaRefreshDelay(result, 1200, 1100)).toBe(errorStatus === 503 ? 0 : 299_800);
@@ -53,6 +68,7 @@ test('automatic reads share cache across cards, stay silent and never redeem cre
   await Promise.all([quotaPage.readQuota(file, adapter), authFiles.readQuota(file, adapter)]);
   expect(cached()?.status).toBe('success');
   expect(cached()?.checkedAt).toBeGreaterThan(0);
+  expect(cached()?.nextCheckAt).toBeGreaterThan(cached()!.checkedAt!);
   await authFiles.readQuota(file, adapter);
   expect(fetchQuota).toHaveBeenCalledTimes(1);
   expect(useNotificationStore.getState().notifications).toHaveLength(before);

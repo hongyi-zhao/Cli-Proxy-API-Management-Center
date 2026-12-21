@@ -1682,6 +1682,8 @@
     "hide_details": "隱藏詳情"
   },
   "quota_management": {
+    "next_check": "{{duration}}後查詢",
+    "checking": "查詢中…",
     "open_verification_link": "開啟驗證連結",
     "search_label": "搜尋帳號",
     "search_placeholder": "依檔案名稱或電子郵件搜尋",

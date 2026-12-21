@@ -36,6 +36,7 @@ import { XaiQuotaBody } from './xai/XaiQuotaBody';
 export interface QuotaCardState {
   status: 'idle' | 'loading' | 'success' | 'error';
   checkedAt?: number;
+  nextCheckAt?: number;
   refreshing?: boolean;
   error?: string;
   errorStatus?: number;
@@ -46,7 +47,7 @@ export interface QuotaAdapter {
   type: QuotaProviderType;
   i18nPrefix: string;
   filterFn: (file: AuthFileItem) => boolean;
-  fetchQuota: (file: AuthFileItem, t: TFunction) => Promise<unknown>;
+  fetchQuota: (file: AuthFileItem, t: TFunction, previous?: QuotaCardState) => Promise<unknown>;
   enrichQuota?: (file: AuthFileItem, data: unknown, t: TFunction) => Promise<unknown>;
   resetQuota?: (file: AuthFileItem, t: TFunction, creditId: string) => Promise<QuotaCardState>;
   canResetQuota?: (quota: QuotaCardState) => boolean;

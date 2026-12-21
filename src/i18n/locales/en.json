@@ -1689,6 +1689,8 @@
     "hide_details": "Hide details"
   },
   "quota_management": {
+    "next_check": "Next check in {{duration}}",
+    "checking": "Checking…",
     "open_verification_link": "Open verification link",
     "search_label": "Search accounts",
     "search_placeholder": "Search by filename or email",

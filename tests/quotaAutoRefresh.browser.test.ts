@@ -11,6 +11,7 @@ test.skipIf(!origin || !playwright)(
     try {
       const page = await browser.newPage({ locale: 'en-US', reducedMotion: 'reduce' });
       const reads: string[] = [];
+      let details = 0;
       const unexpected: string[] = [];
       const files = [
         { name: 'active.json', type: 'codex', auth_index: '1' },
@@ -29,12 +30,16 @@ test.skipIf(!origin || !playwright)(
             if (method !== 'GET' || authIndex !== '1') unexpected.push(method + ':' + authIndex);
             if (url.endsWith('/wham/usage')) {
               reads.push(authIndex);
-              const primary_window = { used_percent: 12, limit_window_seconds: 18000 };
+              const primary_window = {
+                used_percent: 11 + reads.length,
+                limit_window_seconds: 18000,
+              };
               return route.fulfill({
                 json: { status_code: 200, body: { rate_limit: { primary_window } } },
               });
             }
             if (!url.endsWith('/rate-limit-reset-credits')) unexpected.push(url);
+            details++;
             return route.fulfill({ json: { status_code: 200, body: { credits: [] } } });
           }
           if (request.method() !== 'GET') unexpected.push(path);
@@ -55,7 +60,14 @@ test.skipIf(!origin || !playwright)(
       expect(await manualControls.count()).toBe(0);
       expect(reads).toEqual(['1']);
       const first = await stamp.getAttribute('datetime');
-      await page.clock.fastForward(61_000);
+      const countdown = page.getByText(/Next check in/).first();
+      await countdown.waitFor();
+      const original = await countdown.innerText();
+      await page.clock.fastForward(4000);
+      expect(await countdown.innerText()).not.toBe(original);
+      expect(await stamp.getAttribute('datetime')).toBe(first);
+      expect(reads).toHaveLength(1);
+      await page.clock.fastForward(12_000);
       await page.waitForFunction(
         (old: string) =>
           document.querySelector('article time[datetime]')?.getAttribute('datetime') !== old,
@@ -63,6 +75,8 @@ test.skipIf(!origin || !playwright)(
       );
       await stamp.waitFor();
       expect(reads).toEqual(['1', '1']);
+      await page.getByText('87%', { exact: true }).first().waitFor();
+      expect(details).toBe(1);
       const second = await stamp.getAttribute('datetime');
       await page.evaluate(() => {
         Object.defineProperty(document, 'hidden', { configurable: true, value: true });
@@ -81,6 +95,7 @@ test.skipIf(!origin || !playwright)(
         return Boolean(current && current !== old);
       }, second);
       expect(reads).toEqual(['1', '1', '1']);
+      expect(details).toBe(2);
       const third = await stamp.getAttribute('datetime');
       await page.goto(`${origin}/#/auth-files`);
       await page.waitForFunction(
@@ -96,6 +111,23 @@ test.skipIf(!origin || !playwright)(
       await page.locator('time[datetime]').first().waitFor();
       await page.waitForLoadState('networkidle');
       expect(reads).toHaveLength(5);
+      expect(details).toBe(4);
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+        window.dispatchEvent(new Event('offline'));
+      });
+      await page.clock.fastForward(65_000);
+      expect(reads).toHaveLength(5);
+      await page.evaluate(() => {
+        Reflect.deleteProperty(navigator, 'onLine');
+        window.dispatchEvent(new Event('online'));
+        window.dispatchEvent(new Event('focus'));
+        window.dispatchEvent(new Event('pageshow'));
+      });
+      // Wait for the sixth live value to render after both usage and grant details settle.
+      await page.getByText('83%', { exact: true }).first().waitFor();
+      expect(reads).toHaveLength(6);
+      expect(details).toBe(5);
       expect(await manualControls.count()).toBe(0);
       expect(unexpected).toEqual([]);
     } finally {

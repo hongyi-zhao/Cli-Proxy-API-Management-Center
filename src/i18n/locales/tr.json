@@ -1689,6 +1689,8 @@
     "hide_details": "Ayrıntıları Gizle"
   },
   "quota_management": {
+    "next_check": "{{duration}} sonra kontrol edilecek",
+    "checking": "Kontrol ediliyor…",
     "open_verification_link": "Doğrulama bağlantısını aç",
     "search_label": "Hesap Ara",
     "search_placeholder": "Dosya Adına veya E-postaya Göre Ara",

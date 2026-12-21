@@ -1,5 +1,13 @@
 import type { QuotaCardState } from './providers';
 
+const CODEX_POLL_MS = 15_000;
+
+/** Anchor to actual request starts. Skip missed polls instead of catching up in a burst. */
+export function nextCodexCheck(startedAt: number, completedAt: number) {
+  const elapsed = completedAt - startedAt;
+  return (elapsed >= 0 && elapsed < CODEX_POLL_MS ? startedAt : completedAt) + CODEX_POLL_MS;
+}
+
 /** Retry throttled or unauthorized accounts less often. A new visit always rechecks a previous success. */
 export function quotaRefreshDelay(
   state: QuotaCardState | undefined,
@@ -9,6 +17,10 @@ export function quotaRefreshDelay(
   if (!state?.checkedAt || state.status === 'idle') return 0;
   const slowRetry = state.status === 'error' && [401, 403, 429].includes(state.errorStatus ?? 0);
   if (!slowRetry && state.checkedAt < openedAt) return 0;
+  if (state.status === 'success' && state.nextCheckAt !== undefined) {
+    // A system clock correction must not leave a future timestamp blocking all reads.
+    return now < state.checkedAt ? 0 : Math.max(0, state.nextCheckAt - now);
+  }
   const interval = slowRetry ? 300_000 : 60_000;
   return Math.max(0, interval - Math.max(0, now - state.checkedAt));
 }

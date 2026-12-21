@@ -12,7 +12,7 @@ import type { AuthFileItem } from '@/types';
 import { getStatusFromError } from '@/utils/quota';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import { enrichQuotaInBackground } from '../quotaEnrichment';
-import { quotaRefreshDelay } from '../refreshPolicy';
+import { nextCodexCheck, quotaRefreshDelay } from '../refreshPolicy';
 import { getQuotaMap, getQuotaSetter, type QuotaAdapter, type QuotaCardState } from '../providers';
 
 const getQuotaState = (adapter: QuotaAdapter, file: AuthFileItem): QuotaCardState | undefined =>
@@ -30,22 +30,29 @@ export function useQuotaActions(disableControls: boolean) {
       if (resettingQuotaName === cacheKey) return;
       const current = getQuotaState(adapter, file);
       if (current?.status === 'loading' || current?.refreshing) return;
-      if (quotaRefreshDelay(current, Date.now(), openedAt) > 0) return;
+      const startedAt = Date.now();
+      if (quotaRefreshDelay(current, startedAt, openedAt) > 0) return;
       const cacheGeneration = captureQuotaCacheGeneration(file.name);
       const setQuota = getQuotaSetter(adapter);
 
+      const previous =
+        current?.status === 'success' && (current.checkedAt ?? 0) >= openedAt ? current : undefined;
       setQuota((prev) => ({
         ...prev,
-        [cacheKey]:
-          current?.status === 'success' && (current.checkedAt ?? 0) >= openedAt
-            ? { ...current, refreshing: true }
-            : adapter.buildLoadingState(),
+        [cacheKey]: previous ? { ...previous, refreshing: true } : adapter.buildLoadingState(),
       }));
 
       try {
-        const data = await adapter.fetchQuota(file, t);
+        const data = await adapter.fetchQuota(file, t, previous);
         commitIfQuotaCacheCurrent(cacheGeneration, () => {
-          const successState = { ...adapter.buildSuccessState(data), checkedAt: Date.now() };
+          const checkedAt = Date.now();
+          const successState = {
+            ...adapter.buildSuccessState(data),
+            checkedAt,
+            ...(adapter.type === 'codex' && {
+              nextCheckAt: nextCodexCheck(startedAt, checkedAt),
+            }),
+          };
           setQuota((prev) => ({
             ...prev,
             [cacheKey]: successState,
@@ -88,9 +95,17 @@ export function useQuotaActions(disableControls: boolean) {
         try {
           const state = await resetQuotaFn(file, t, creditId);
           commitIfQuotaCacheCurrent(cacheGeneration, () => {
+            const checkedAt = Date.now();
             setQuota((prev) => ({
               ...prev,
-              [cacheKey]: { ...state, checkedAt: Date.now() },
+              [cacheKey]: {
+                ...state,
+                checkedAt,
+                ...(state.status === 'success' &&
+                  adapter.type === 'codex' && {
+                    nextCheckAt: nextCodexCheck(checkedAt, checkedAt),
+                  }),
+              },
             }));
             if (state.status === 'error') {
               showNotification(state.error ?? t('common.unknown_error'), 'warning');

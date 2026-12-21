@@ -1689,6 +1689,8 @@
     "hide_details": "세부 정보 숨기기"
   },
   "quota_management": {
+    "next_check": "{{duration}} 후 조회",
+    "checking": "조회 중…",
     "open_verification_link": "인증 링크 열기",
     "search_label": "계정 검색",
     "search_placeholder": "파일명 또는 이메일로 검색",

@@ -44,6 +44,7 @@ import { normalizeAuthIndex } from '@/utils/authIndex';
 import type { QuotaProviderData } from '../types';
 
 const CODEX_OPTIONAL_REQUEST_TIMEOUT_MS = 8000;
+const CODEX_DETAILS_INTERVAL_MS = 60_000;
 
 type CodexResetCreditsData = {
   availableCount: number | null;
@@ -53,6 +54,7 @@ type CodexResetCreditsData = {
 };
 
 export type CodexQuotaData = {
+  detailsSource: CodexQuotaState['detailsSource'];
   planType: string | null;
   subscriptionActiveUntil: string | number | null;
   creditBalance: string | null;
@@ -416,7 +418,11 @@ const fetchCodexResetCredits = async (
   }
 };
 
-const fetchCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQuotaData> => {
+const fetchCodexQuota = async (
+  file: AuthFileItem,
+  t: TFunction,
+  previous?: CodexQuotaState
+): Promise<CodexQuotaData> => {
   const rawAuthIndex = file['auth_index'] ?? file.authIndex;
   const authIndex = normalizeAuthIndex(rawAuthIndex);
   if (!authIndex) {
@@ -427,6 +433,16 @@ const fetchCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQ
   const subscriptionActiveUntilFromFile = resolveCodexSubscriptionActiveUntil(file);
   const accountId = resolveCodexChatgptAccountId(file);
   const requestHeader = buildCodexRequestHeader(file);
+  const startedAt = Date.now();
+  const source = previous?.detailsSource;
+  const cached =
+    previous?.status === 'success' &&
+    source?.authIndex === authIndex &&
+    source.accountId === accountId &&
+    startedAt >= source.startedAt &&
+    startedAt - source.startedAt < CODEX_DETAILS_INTERVAL_MS
+      ? previous
+      : undefined;
 
   const [result, liveSubscriptionActiveUntil] = await Promise.all([
     apiCallApi.request({
@@ -435,7 +451,9 @@ const fetchCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQ
       url: CODEX_USAGE_URL,
       header: requestHeader,
     }),
-    fetchCodexSubscriptionActiveUntil(authIndex, accountId, requestHeader),
+    cached
+      ? cached.subscriptionActiveUntil
+      : fetchCodexSubscriptionActiveUntil(authIndex, accountId, requestHeader),
   ]);
 
   if (result.statusCode < 200 || result.statusCode >= 300) {
@@ -451,7 +469,18 @@ const fetchCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQ
   const accountCredits = normalizeCodexAccountCredits(payload.credits);
   const resetCredits = payload.rate_limit_reset_credits ?? payload.rateLimitResetCredits ?? null;
   const usageResetCreditsData = normalizeCodexResetCreditsPayload(resetCredits);
-  const resetCreditsData = await fetchCodexResetCredits(authIndex, requestHeader, t);
+  // Always read live usage. Recheck grant details early if the usage summary changed.
+  const resetCreditsData =
+    cached &&
+    (usageResetCreditsData.availableCount === null ||
+      usageResetCreditsData.availableCount === cached.rateLimitResetCreditsAvailableCount)
+      ? {
+          availableCount: cached.rateLimitResetCreditsAvailableCount ?? null,
+          applicableAvailableCount: cached.rateLimitResetCreditsApplicableAvailableCount ?? null,
+          credits: cached.rateLimitResetCredits ?? [],
+          error: cached.rateLimitResetCreditsError ?? '',
+        }
+      : await fetchCodexResetCredits(authIndex, requestHeader, t);
   const resetCreditsCountFromDetails =
     resetCreditsData.credits.length > 0 ? resetCreditsData.credits.length : null;
   const rateLimitResetCreditsAvailableCount =
@@ -466,6 +495,7 @@ const fetchCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQ
   const subscriptionActiveUntil = liveSubscriptionActiveUntil ?? subscriptionActiveUntilFromFile;
   const windows = buildCodexQuotaWindows(payload, t);
   return {
+    detailsSource: cached?.detailsSource ?? { authIndex, accountId, startedAt },
     planType,
     subscriptionActiveUntil,
     creditBalance: accountCredits.balance,
@@ -574,6 +604,7 @@ export const CODEX_CONFIG: QuotaProviderData<CodexQuotaState, CodexQuotaData> = 
   }),
   buildSuccessState: (data) => ({
     status: 'success',
+    detailsSource: data.detailsSource,
     windows: data.windows,
     planType: data.planType,
     subscriptionActiveUntil: data.subscriptionActiveUntil,

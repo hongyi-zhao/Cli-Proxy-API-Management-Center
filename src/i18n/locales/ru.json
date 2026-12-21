@@ -1703,6 +1703,8 @@
     "hide_details": "Скрыть подробности"
   },
   "quota_management": {
+    "next_check": "Проверка через {{duration}}",
+    "checking": "Проверка…",
     "open_verification_link": "Открыть ссылку для подтверждения",
     "search_label": "Поиск аккаунтов",
     "search_placeholder": "Поиск по имени файла или электронной почте",

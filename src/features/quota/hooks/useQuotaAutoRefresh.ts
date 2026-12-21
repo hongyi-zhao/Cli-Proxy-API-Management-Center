@@ -32,7 +32,9 @@ export function useQuotaAutoRefresh(
       return;
     }
     if (disabled || confirming) return;
-    const openedAt = (opened.current ??= Date.now());
+    const now = Date.now();
+    if (opened.current === null || opened.current > now) opened.current = now;
+    const openedAt = opened.current;
     if (quota?.status === 'loading' || quota?.refreshing) return;
     let timer: number | undefined;
     const schedule = () => {
@@ -52,12 +54,16 @@ export function useQuotaAutoRefresh(
     document.addEventListener('visibilitychange', schedule);
     window.addEventListener('online', schedule);
     window.addEventListener('offline', schedule);
+    window.addEventListener('pageshow', schedule);
+    window.addEventListener('focus', schedule);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', schedule);
       window.removeEventListener('online', schedule);
       window.removeEventListener('offline', schedule);
+      window.removeEventListener('pageshow', schedule);
+      window.removeEventListener('focus', schedule);
     };
   }, [active, adapter, confirming, disabled, eligible, file, quota, readQuota]);
-  return eligible;
+  return { eligible, polling: active && eligible && !disabled && !confirming };
 }

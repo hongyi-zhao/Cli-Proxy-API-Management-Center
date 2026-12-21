@@ -1682,6 +1682,8 @@
     "hide_details": "隐藏详情"
   },
   "quota_management": {
+    "next_check": "{{duration}}后查询",
+    "checking": "查询中…",
     "open_verification_link": "打开验证链接",
     "search_label": "搜索账号",
     "search_placeholder": "按文件名或邮箱搜索",
