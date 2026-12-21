@@ -18,7 +18,8 @@ import {
 } from '@/features/authFiles/constants';
 import { bindQuotaClasses } from '../types';
 import { QUOTA_ADAPTERS, type QuotaCardState } from '../providers';
-import { isQuotaRefreshDisabled, type QuotaFileEntry } from '../logic';
+import type { QuotaFileEntry } from '../logic';
+import { useQuotaStore } from '@/stores';
 import { useQuotaAutoRefresh } from '../hooks/useQuotaAutoRefresh';
 import { QuotaUpdatedAt } from './QuotaUpdatedAt';
 import { useClaudeResetGrants } from '../providers/claude/ClaudeResetGrants';
@@ -38,7 +39,7 @@ export type QuotaCardProps = {
   entry: QuotaFileEntry;
   quota?: QuotaCardState;
   resolvedTheme: ResolvedTheme;
-  canRefresh: boolean;
+  canUseActions: boolean;
   resetting: boolean;
   /** Initial cascade delay; null disables entrance motion for later mounts. */
   entranceDelayMs?: number | null;
@@ -50,7 +51,6 @@ export type QuotaCardProps = {
   onToggleGlance?: () => void;
   /** Codex only: credentials in the panel sharing this account user's credit setting. */
   creditOverageSharedCount?: number;
-  onRefresh: () => void;
   onReset: () => void;
 };
 
@@ -59,13 +59,12 @@ export function QuotaCard(props: QuotaCardProps) {
     entry,
     quota,
     resolvedTheme,
-    canRefresh,
+    canUseActions,
     resetting,
     entranceDelayMs,
     glance,
     onToggleGlance,
     creditOverageSharedCount = 1,
-    onRefresh,
     onReset,
   } = props;
   const { t } = useTranslation();
@@ -87,9 +86,9 @@ export function QuotaCard(props: QuotaCardProps) {
   const claudeReset = useClaudeResetGrants(
     file,
     entry.type === 'claude' && status !== 'idle',
-    !canRefresh || loading || resetting,
+    !canUseActions || loading || resetting,
     quota,
-    onRefresh
+    () => useQuotaStore.getState().clearQuotaCache([file.name])
   );
   const providerType =
     entry.type === 'plugin'
@@ -120,7 +119,7 @@ export function QuotaCard(props: QuotaCardProps) {
   const creditOverage = useCodexCreditOverage(
     file,
     entry.type === 'codex' ? (quota as CodexQuotaState | undefined) : undefined,
-    !canRefresh || loading || resetting
+    !canUseActions || loading || resetting
   );
   const codexAfterPlan = creditOverage.visible ? (
     <CodexCreditOverageRow
@@ -136,7 +135,12 @@ export function QuotaCard(props: QuotaCardProps) {
     Boolean(adapter.resetQuota) &&
     quota !== undefined &&
     Boolean(adapter.canResetQuota?.(quota));
-  useQuotaAutoRefresh(file, adapter, quota, !canRefresh || resetting || claudeReset.busy);
+  const eligible = useQuotaAutoRefresh(
+    file,
+    adapter,
+    quota,
+    !canUseActions || resetting || claudeReset.busy || claudeReset.open || creditOverage.open
+  );
 
   return (
     <article
@@ -178,17 +182,9 @@ export function QuotaCard(props: QuotaCardProps) {
       </header>
 
       <div className={styles.body}>
-        {status === 'idle' ? (
-          <button
-            type="button"
-            className={styles.idleBody}
-            onClick={onRefresh}
-            disabled={!canRefresh}
-          >
-            <IconRefreshCw size={15} aria-hidden="true" className={styles.idleGlyph} />
-            <span className={styles.idleHint}>{t(`${adapter.i18nPrefix}.idle`)}</span>
-          </button>
-        ) : status === 'loading' && !retainedClaudeUsage ? (
+        {!eligible ? (
+          <div className={quotaClasses.quotaMessage}>{t('dashboard.health_unavailable')}</div>
+        ) : (status === 'idle' || status === 'loading') && !retainedClaudeUsage ? (
           <div className={styles.skeleton} aria-busy="true">
             <span className={styles.srOnly}>{t(`${adapter.i18nPrefix}.loading`)}</span>
             {[0, 1].map((row) => (
@@ -209,15 +205,13 @@ export function QuotaCard(props: QuotaCardProps) {
             planItems={claudePlanItems}
             afterPlan={entry.type === 'codex' ? codexAfterPlan : claudeAfterPlan}
           />
-        ) : !retainedClaudeUsage ? (
-          <div className={styles.idleHint}>{t(`${adapter.i18nPrefix}.idle`)}</div>
         ) : null}
         {loading && retainedClaudeUsage && (
           <div role="status" aria-busy="true" className={quotaClasses.quotaMessage}>
             {t(`${adapter.i18nPrefix}.loading`)}
           </div>
         )}
-        {retainedClaudeUsage && quota && (
+        {eligible && retainedClaudeUsage && quota && (
           <adapter.Body
             quota={quota}
             classes={quotaClasses}
@@ -227,7 +221,7 @@ export function QuotaCard(props: QuotaCardProps) {
         )}
       </div>
 
-      {status !== 'idle' && !glance && (
+      {eligible && status === 'success' && !glance && (
         <footer className={styles.actionRow}>
           <QuotaUpdatedAt quota={quota} />
           {entry.type === 'claude' && (
@@ -248,23 +242,13 @@ export function QuotaCard(props: QuotaCardProps) {
               type="button"
               className={styles.actionPill}
               onClick={onReset}
-              disabled={!canRefresh || loading || resetting}
+              disabled={!canUseActions || loading || resetting}
               title={t('codex_quota.reset_button')}
             >
               <IconRefreshCw size={13} className={resetting ? styles.spinning : undefined} />
               {t('codex_quota.reset_button')}
             </button>
           )}
-          <button
-            type="button"
-            className={styles.actionPill}
-            onClick={onRefresh}
-            disabled={isQuotaRefreshDisabled(canRefresh, loading, resetting || claudeReset.busy)}
-            title={t('auth_files.quota_refresh_hint')}
-          >
-            <IconRefreshCw size={13} className={loading ? styles.spinning : undefined} />
-            {t('auth_files.quota_refresh_single')}
-          </button>
         </footer>
       )}
       {entry.type === 'claude' && (

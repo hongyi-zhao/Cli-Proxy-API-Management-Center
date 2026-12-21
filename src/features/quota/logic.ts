@@ -35,19 +35,6 @@ export interface QuotaFileEntry {
   type: QuotaProviderType;
 }
 
-/** A refresh-all intent belongs to the session that requested a successful list read. */
-export function canRefreshQuotaAfterList(
-  requestedSession: number,
-  currentSession: number,
-  filesSession: number | null,
-  hasError: boolean,
-  disabled: boolean
-): boolean {
-  return (
-    !disabled && !hasError && requestedSession === currentSession && filesSession === currentSession
-  );
-}
-
 export const resolveQuotaProviderType = (file: AuthFileItem): QuotaProviderType | null =>
   PLUGIN_CONFIG.filterFn(file)
     ? 'plugin'
@@ -130,12 +117,6 @@ export function buildTabCounts(entries: QuotaFileEntry[]): Record<string, number
   }
   return counts;
 }
-
-export const isQuotaRefreshDisabled = (
-  canRefresh: boolean,
-  loading: boolean,
-  resetting: boolean
-): boolean => !canRefresh || loading || resetting;
 
 export interface QuotaPagination<T> {
   pageItems: T[];

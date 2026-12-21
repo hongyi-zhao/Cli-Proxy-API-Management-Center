@@ -1,8 +1,4 @@
-/**
- * 单卡额度操作：刷新 + Codex 重置积分。
- * 流程 1:1 移植旧 QuotaSection（confirm modal、resetting 再入守卫、
- * generation-guarded commit、成功/失败通知），仅把 config 换成 adapter。
- */
+/** Background quota reads and separately confirmed Codex credit resets. */
 
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,22 +23,21 @@ export function useQuotaActions(disableControls: boolean) {
   const showNotification = useNotificationStore((state) => state.showNotification);
   const [resettingQuotaName, setResettingQuotaName] = useState<string | null>(null);
 
-  const refreshQuota = useCallback(
-    async (file: AuthFileItem, adapter: QuotaAdapter, mode: 'manual' | 'auto' = 'manual') => {
+  const readQuota = useCallback(
+    async (file: AuthFileItem, adapter: QuotaAdapter, openedAt = 0) => {
       if (disableControls || file.disabled) return;
       const cacheKey = getQuotaCacheKey(file);
       if (resettingQuotaName === cacheKey) return;
       const current = getQuotaState(adapter, file);
       if (current?.status === 'loading' || current?.refreshing) return;
-      const auto = mode === 'auto';
-      if (auto && quotaRefreshDelay(current, Date.now()) > 0) return;
+      if (quotaRefreshDelay(current, Date.now(), openedAt) > 0) return;
       const cacheGeneration = captureQuotaCacheGeneration(file.name);
       const setQuota = getQuotaSetter(adapter);
 
       setQuota((prev) => ({
         ...prev,
         [cacheKey]:
-          auto && current?.status === 'success'
+          current?.status === 'success' && (current.checkedAt ?? 0) >= openedAt
             ? { ...current, refreshing: true }
             : adapter.buildLoadingState(),
       }));
@@ -56,8 +51,6 @@ export function useQuotaActions(disableControls: boolean) {
             [cacheKey]: successState,
           }));
           void enrichQuotaInBackground(adapter, file, data, successState, t);
-          if (!auto)
-            showNotification(t('auth_files.quota_refresh_success', { name: file.name }), 'success');
         });
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : t('common.unknown_error');
@@ -67,15 +60,10 @@ export function useQuotaActions(disableControls: boolean) {
             ...prev,
             [cacheKey]: { ...adapter.buildErrorState(message, status, err), checkedAt: Date.now() },
           }));
-          if (!auto)
-            showNotification(
-              t('auth_files.quota_refresh_failed', { name: file.name, message }),
-              'error'
-            );
         });
       }
     },
-    [disableControls, resettingQuotaName, showNotification, t]
+    [disableControls, resettingQuotaName, t]
   );
 
   const resetQuota = useCallback(
@@ -123,5 +111,5 @@ export function useQuotaActions(disableControls: boolean) {
     [disableControls, resettingQuotaName, showNotification, t]
   );
 
-  return { resettingQuotaName, refreshQuota, resetQuota };
+  return { resettingQuotaName, readQuota, resetQuota };
 }

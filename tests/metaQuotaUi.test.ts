@@ -39,11 +39,11 @@ describe('Muse quota UI integration', () => {
   test('provides en labels for dynamic quota keys', () => {
     // Window ids and error codes are translated via `meta_quota.${id}`.
     const translations = JSON.parse(readFileSync('src/i18n/locales/en.json', 'utf8'));
+    expect(translations.meta_quota.idle).toBeUndefined();
     for (const key of [
       'title',
       'empty_title',
       'empty_desc',
-      'idle',
       'loading',
       'load_failed',
       'missing_auth_index',

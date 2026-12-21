@@ -40,7 +40,6 @@ const THEMES: { value: Theme; label: string }[] = [
 ];
 
 const CARD_STAGGER_MS = 50;
-const SIMULATED_REFRESH_MS = 1200;
 
 const file = (name: string, type: string, extra: Partial<AuthFileItem> = {}): AuthFileItem => ({
   name,
@@ -239,13 +238,7 @@ export function QuotaTierPreview() {
   const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
   const setTheme = useThemeStore((state) => state.setTheme);
   const [accounts] = useState(buildAccounts);
-  const [refreshing, setRefreshing] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
-
-  const simulateRefresh = () => {
-    setRefreshing(true);
-    window.setTimeout(() => setRefreshing(false), SIMULATED_REFRESH_MS);
-  };
 
   return (
     <div className={styles.page}>
@@ -273,14 +266,6 @@ export function QuotaTierPreview() {
           <button
             type="button"
             className={styles.replay}
-            onClick={simulateRefresh}
-            disabled={refreshing}
-          >
-            模拟刷新（档位应保持）
-          </button>
-          <button
-            type="button"
-            className={styles.replay}
             onClick={() => setReplayKey((key) => key + 1)}
           >
             重播入场
@@ -294,16 +279,11 @@ export function QuotaTierPreview() {
             <QuotaCard
               key={account.entry.file.name}
               entry={account.entry}
-              quota={
-                refreshing && account.quota.status === 'success'
-                  ? { status: 'loading' }
-                  : account.quota
-              }
+              quota={account.quota}
               resolvedTheme={resolvedTheme}
-              canRefresh
+              canUseActions={false}
               resetting={false}
               entranceDelayMs={index * CARD_STAGGER_MS}
-              onRefresh={simulateRefresh}
               onReset={() => undefined}
             />
           ))}

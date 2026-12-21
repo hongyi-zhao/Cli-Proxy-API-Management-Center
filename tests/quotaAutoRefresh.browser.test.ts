@@ -44,9 +44,15 @@ test.skipIf(!origin || !playwright)(
       await page.clock.install();
       await page.goto(`${origin}/#/quota`);
       await page.locator('input[type=password]').fill('fixture-only');
+      const remember = page.locator('input[type=checkbox]').first();
+      if (!(await remember.isChecked())) await remember.check({ force: true });
       await page.getByRole('button', { name: 'Login', exact: true }).click();
       const stamp = page.locator('article time[datetime]').first();
+      const manualControls = page.getByRole('button', {
+        name: /refresh quota|query quota|load quota|check quota/i,
+      });
       await stamp.waitFor();
+      expect(await manualControls.count()).toBe(0);
       expect(reads).toEqual(['1']);
       const first = await stamp.getAttribute('datetime');
       await page.clock.fastForward(61_000);
@@ -57,24 +63,40 @@ test.skipIf(!origin || !playwright)(
       );
       await stamp.waitFor();
       expect(reads).toEqual(['1', '1']);
+      const second = await stamp.getAttribute('datetime');
       await page.evaluate(() => {
         Object.defineProperty(document, 'hidden', { configurable: true, value: true });
         document.dispatchEvent(new Event('visibilitychange'));
       });
       await page.clock.fastForward(180_000);
-      const resume = page.waitForResponse('**/requests/api-call');
       expect(reads).toHaveLength(2);
       await page.evaluate(() => {
         Reflect.deleteProperty(document, 'hidden');
         document.dispatchEvent(new Event('visibilitychange'));
       });
-      await resume;
-      await page.waitForLoadState('networkidle');
+      // Each usage read is followed by a separate credit-balance request. Wait for
+      // the committed result, not just the first network response.
+      await page.waitForFunction((old: string) => {
+        const current = document.querySelector('article time[datetime]')?.getAttribute('datetime');
+        return Boolean(current && current !== old);
+      }, second);
       expect(reads).toEqual(['1', '1', '1']);
+      const third = await stamp.getAttribute('datetime');
       await page.goto(`${origin}/#/auth-files`);
+      await page.waitForFunction(
+        (old: string) =>
+          Array.from(document.querySelectorAll('time[datetime]')).some(
+            (node) => node.getAttribute('datetime') !== old
+          ),
+        third
+      );
+      expect(reads).toHaveLength(4);
+      expect(await manualControls.count()).toBe(0);
+      await page.reload();
       await page.locator('time[datetime]').first().waitFor();
       await page.waitForLoadState('networkidle');
-      expect(reads).toHaveLength(3);
+      expect(reads).toHaveLength(5);
+      expect(await manualControls.count()).toBe(0);
       expect(unexpected).toEqual([]);
     } finally {
       await browser.close();

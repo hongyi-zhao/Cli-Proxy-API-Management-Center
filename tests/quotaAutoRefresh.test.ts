@@ -30,6 +30,7 @@ test('load immediately on first view, reuse fresh results, catch up once after s
   const result = { status: 'success', checkedAt: 1000 } as const;
   expect(quotaRefreshDelay(undefined, 1000)).toBe(0);
   expect(quotaRefreshDelay(result, 1000)).toBe(60_000);
+  expect(quotaRefreshDelay(result, 1500, 1300)).toBe(0);
   expect(quotaRefreshDelay(result, 60_999)).toBe(1);
   expect(quotaRefreshDelay(result, 61_000)).toBe(0);
   expect(quotaRefreshDelay(result, 999_000)).toBe(0);
@@ -38,6 +39,7 @@ test('load immediately on first view, reuse fresh results, catch up once after s
 
 test.each([401, 403, 429, 503])('limit retries after HTTP %d', (errorStatus) => {
   const result = { status: 'error', errorStatus, checkedAt: 1000 } as const;
+  expect(quotaRefreshDelay(result, 1200, 1100)).toBe(errorStatus === 503 ? 0 : 299_800);
   expect(quotaRefreshDelay(result, 1000)).toBe(errorStatus === 503 ? 60_000 : 300_000);
 });
 
@@ -48,26 +50,23 @@ test('automatic reads share cache across cards, stay silent and never redeem cre
   const before = useNotificationStore.getState().notifications.length;
   const quotaPage = actions();
   const authFiles = actions();
-  await Promise.all([
-    quotaPage.refreshQuota(file, adapter, 'auto'),
-    authFiles.refreshQuota(file, adapter, 'auto'),
-  ]);
+  await Promise.all([quotaPage.readQuota(file, adapter), authFiles.readQuota(file, adapter)]);
   expect(cached()?.status).toBe('success');
   expect(cached()?.checkedAt).toBeGreaterThan(0);
-  await authFiles.refreshQuota(file, adapter, 'auto');
+  await authFiles.readQuota(file, adapter);
   expect(fetchQuota).toHaveBeenCalledTimes(1);
   expect(useNotificationStore.getState().notifications).toHaveLength(before);
-  await authFiles.refreshQuota(file, adapter);
+  await authFiles.readQuota(file, adapter, (cached()?.checkedAt ?? 0) + 1);
   expect(fetchQuota).toHaveBeenCalledTimes(2);
-  expect(useNotificationStore.getState().notifications).toHaveLength(before + 1);
+  expect(useNotificationStore.getState().notifications).toHaveLength(before);
   expect(resetQuota).not.toHaveBeenCalled();
 });
 
 test('no queries for disabled credentials or disconnected panels', async () => {
   const fetchQuota = mock(async () => ({ windows: [] }));
   const adapter = { ...QUOTA_ADAPTERS.codex, fetchQuota };
-  await actions(true).refreshQuota(file, adapter, 'auto');
-  await actions().refreshQuota({ ...file, disabled: true }, adapter, 'auto');
+  await actions(true).readQuota(file, adapter);
+  await actions().readQuota({ ...file, disabled: true }, adapter);
   expect(fetchQuota).not.toHaveBeenCalled();
 });
 
@@ -75,7 +74,7 @@ test.each(['file', 'session'])('a stale response cannot repopulate a cleared %s'
   const previous = { status: 'success' as const, windows: [], checkedAt: 1 };
   useQuotaStore.setState({ codexQuota: { [file.name]: previous } });
   const adapter = { ...QUOTA_ADAPTERS.codex, fetchQuota: async () => ({ windows: [] }) };
-  const pending = actions().refreshQuota(file, adapter, 'auto');
+  const pending = actions().readQuota(file, adapter);
   expect(cached()?.status).toBe('success');
   expect(cached()?.refreshing).toBe(true);
   useQuotaStore.getState().clearQuotaCache(scope === 'file' ? [file.name] : undefined);
@@ -88,9 +87,9 @@ test('failed reads stay visible and do not start an immediate retry loop', async
     throw new Error('unavailable');
   });
   const adapter = { ...QUOTA_ADAPTERS.codex, fetchQuota };
-  const { refreshQuota } = actions();
-  await refreshQuota(file, adapter, 'auto');
-  await refreshQuota(file, adapter, 'auto');
+  const { readQuota } = actions();
+  await readQuota(file, adapter);
+  await readQuota(file, adapter);
   expect(fetchQuota).toHaveBeenCalledTimes(1);
   expect(cached()?.status).toBe('error');
   expect(cached()?.error).toBe('unavailable');

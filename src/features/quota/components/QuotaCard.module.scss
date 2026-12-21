@@ -145,62 +145,6 @@
   min-width: 0;
 }
 
-/* ---------- idle：整块 body 即点击加载的落点 ---------- */
-
-.idleBody {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 76px;
-  padding: 12px 10px;
-  cursor: pointer;
-  border: 1px dashed var(--border-color);
-  border-radius: 10px;
-  background: none;
-  color: var(--text-tertiary);
-  transition:
-    transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out),
-    border-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
-    color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out);
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  &:active:not(:disabled) {
-    transform: scale(0.98);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .idleBody:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--primary-color) 35%, var(--border-color));
-    border-style: solid;
-    color: var(--text-secondary);
-  }
-}
-
-.idleGlyph {
-  flex-shrink: 0;
-  opacity: 0.8;
-}
-
-.idleHint {
-  font-family: $font-mono;
-  font-size: 11.5px;
-  line-height: 1.5;
-  text-align: center;
-}
-
 /* ---------- loading：双幽灵行骨架 ---------- */
 
 .skeleton {
@@ -342,14 +286,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .idleBody,
   .actionPill,
   .glanceToggle,
   .glanceToggle svg {
     transition: none;
   }
 
-  .idleBody:active:not(:disabled),
   .actionPill:active:not(:disabled) {
     transform: none;
   }
