@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/Button';
+import { IconRefreshCw } from '@/components/ui/icons';
 import { createSharedClock } from '@/utils/time/sharedClock';
 import type { QuotaCardState } from '../providers';
+import { isQuotaBackoffState } from '../refreshPolicy';
 import styles from './QuotaUpdatedAt.module.scss';
 
 // One local clock updates the labels only. A tick is never a network request.
@@ -11,7 +14,7 @@ function NextCheck({ at }: { at: number }) {
   const { t } = useTranslation();
   const now = useSyncExternalStore(clock.subscribe, clock.getSnapshot, clock.getSnapshot);
   const count = Math.ceil((at - now) / 1000);
-  if (count <= 0 || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
+  if (count <= 0) return null;
   return (
     <>
       {' '}
@@ -21,24 +24,58 @@ function NextCheck({ at }: { at: number }) {
   );
 }
 
-export function QuotaUpdatedAt({ quota, polling }: { quota?: QuotaCardState; polling: boolean }) {
+function listenForNetworkChange(update: () => void) {
+  window.addEventListener('online', update);
+  window.addEventListener('offline', update);
+  return () => {
+    window.removeEventListener('online', update);
+    window.removeEventListener('offline', update);
+  };
+}
+
+const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+
+export function QuotaUpdatedAt({
+  quota,
+  polling,
+  onCheck,
+}: {
+  quota?: QuotaCardState;
+  polling: boolean;
+  onCheck: () => void;
+}) {
   const { t, i18n } = useTranslation();
-  if (quota?.status !== 'success' || !quota.checkedAt) return null;
-  const checked = new Date(quota.checkedAt);
-  const time = checked.toLocaleTimeString(i18n.language, { hour12: false });
-  const label = t('logs.last_updated', { time: checked.toLocaleString(i18n.language) });
+  const online = useSyncExternalStore(listenForNetworkChange, isOnline, isOnline);
+  if (quota?.status !== 'success' && quota?.status !== 'error') return null;
+  const checked = quota.status === 'success' && quota.checkedAt ? new Date(quota.checkedAt) : null;
+  const label = checked
+    ? t('logs.last_updated', { time: checked.toLocaleString(i18n.language) })
+    : '';
+  const busy = Boolean(quota.refreshing);
   return (
-    <span className={styles.time}>
-      <time dateTime={checked.toISOString()} title={label} aria-label={label}>
-        {time}
-      </time>
-      {polling &&
-        quota.nextCheckAt !== undefined &&
-        (quota.refreshing ? (
-          <> · {t('quota_management.checking')}</>
-        ) : (
-          <NextCheck at={quota.nextCheckAt} />
-        ))}
+    <span className={styles.row}>
+      {checked && (
+        <span className={styles.time}>
+          <time dateTime={checked.toISOString()} title={label} aria-label={label}>
+            {checked.toLocaleTimeString(i18n.language, { hour12: false })}
+          </time>
+          {polling && online && !busy && quota.nextCheckAt !== undefined && (
+            <NextCheck at={quota.nextCheckAt} />
+          )}
+        </span>
+      )}
+      <Button
+        type="button"
+        size="sm"
+        variant="secondary"
+        className={styles.check}
+        disabled={!polling || !online || busy || isQuotaBackoffState(quota)}
+        aria-busy={busy}
+        onClick={onCheck}
+      >
+        <IconRefreshCw size={13} aria-hidden="true" />
+        {t(busy ? 'quota_management.checking' : 'quota_management.check_now')}
+      </Button>
     </span>
   );
 }

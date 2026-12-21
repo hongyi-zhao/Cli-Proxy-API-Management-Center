@@ -1689,6 +1689,7 @@
     "hide_details": "Ayrıntıları Gizle"
   },
   "quota_management": {
+    "check_now": "Şimdi kontrol et",
     "next_check": "{{duration}} sonra kontrol edilecek",
     "checking": "Kontrol ediliyor…",
     "open_verification_link": "Doğrulama bağlantısını aç",

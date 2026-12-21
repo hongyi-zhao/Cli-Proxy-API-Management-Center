@@ -1,6 +1,33 @@
-.time {
+.row {
+  display: inline-flex;
+  align-items: center;
   align-self: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   margin-inline-end: auto;
+  max-width: 100%;
+}
+
+.row .check {
+  border-radius: $radius-full;
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+}
+
+.time {
   color: var(--text-secondary);
   font-size: 12px;
   font-variant-numeric: tabular-nums;

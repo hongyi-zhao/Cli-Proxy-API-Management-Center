@@ -1,4 +1,4 @@
-/** Background quota reads and separately confirmed Codex credit resets. */
+/** Scheduled and on-demand quota reads, separate from confirmed credit resets. */
 
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,7 @@ import type { AuthFileItem } from '@/types';
 import { getStatusFromError } from '@/utils/quota';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import { enrichQuotaInBackground } from '../quotaEnrichment';
-import { nextCodexCheck, quotaRefreshDelay } from '../refreshPolicy';
+import { isQuotaBackoffState, nextCodexCheck, quotaRefreshDelay } from '../refreshPolicy';
 import { getQuotaMap, getQuotaSetter, type QuotaAdapter, type QuotaCardState } from '../providers';
 
 const getQuotaState = (adapter: QuotaAdapter, file: AuthFileItem): QuotaCardState | undefined =>
@@ -24,14 +24,24 @@ export function useQuotaActions(disableControls: boolean) {
   const [resettingQuotaName, setResettingQuotaName] = useState<string | null>(null);
 
   const readQuota = useCallback(
-    async (file: AuthFileItem, adapter: QuotaAdapter, openedAt = 0) => {
+    async (
+      file: AuthFileItem,
+      adapter: QuotaAdapter,
+      { openedAt = 0, immediate = false }: { openedAt?: number; immediate?: boolean } = {}
+    ) => {
       if (disableControls || file.disabled) return;
       const cacheKey = getQuotaCacheKey(file);
       if (resettingQuotaName === cacheKey) return;
       const current = getQuotaState(adapter, file);
       if (current?.status === 'loading' || current?.refreshing) return;
       const startedAt = Date.now();
-      if (quotaRefreshDelay(current, startedAt, openedAt) > 0) return;
+      // Only bypass the polling interval. The same per-credential lock and
+      // session/file invalidation rules apply to both paths.
+      if (
+        (!immediate || isQuotaBackoffState(current)) &&
+        quotaRefreshDelay(current, startedAt, openedAt) > 0
+      )
+        return;
       const cacheGeneration = captureQuotaCacheGeneration(file.name);
       const setQuota = getQuotaSetter(adapter);
 

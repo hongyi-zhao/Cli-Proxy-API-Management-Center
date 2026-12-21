@@ -1689,6 +1689,7 @@
     "hide_details": "세부 정보 숨기기"
   },
   "quota_management": {
+    "check_now": "지금 조회",
     "next_check": "{{duration}} 후 조회",
     "checking": "조회 중…",
     "open_verification_link": "인증 링크 열기",

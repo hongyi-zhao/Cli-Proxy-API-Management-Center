@@ -72,17 +72,59 @@ test('automatic reads share cache across cards, stay silent and never redeem cre
   await authFiles.readQuota(file, adapter);
   expect(fetchQuota).toHaveBeenCalledTimes(1);
   expect(useNotificationStore.getState().notifications).toHaveLength(before);
-  await authFiles.readQuota(file, adapter, (cached()?.checkedAt ?? 0) + 1);
+  await authFiles.readQuota(file, adapter, { openedAt: (cached()?.checkedAt ?? 0) + 1 });
   expect(fetchQuota).toHaveBeenCalledTimes(2);
   expect(useNotificationStore.getState().notifications).toHaveLength(before);
   expect(resetQuota).not.toHaveBeenCalled();
 });
+
+test('check now reads only this credential, keeps its value and moves the next auto check', async () => {
+  const fetchQuota = mock(async () => ({ windows: [] }));
+  const resetQuota = mock(async () => ({ status: 'success' as const }));
+  const adapter = { ...QUOTA_ADAPTERS.codex, fetchQuota, resetQuota };
+  const other = { name: 'other.json', type: 'codex' };
+  const page = actions();
+  const cards = actions();
+  await page.readQuota(file, adapter);
+  await page.readQuota(other, adapter);
+  const old = cached()!;
+  const sibling = useQuotaStore.getState().codexQuota[other.name];
+  const start = Date.now();
+  const now = cards.readQuota(file, adapter, { immediate: true });
+  expect(cached()?.refreshing).toBe(true);
+  expect(cached()?.checkedAt).toBe(old.checkedAt);
+  await Promise.all([
+    now,
+    page.readQuota(file, adapter, { immediate: true }),
+    cards.readQuota(file, adapter),
+  ]);
+  expect(cached()?.status).toBe('success');
+  expect(cached()?.refreshing).toBeFalsy();
+  expect(cached()?.nextCheckAt).toBeGreaterThanOrEqual(start + 15_000);
+  expect(useQuotaStore.getState().codexQuota[other.name]).toBe(sibling);
+  await page.readQuota(file, adapter);
+  expect(fetchQuota).toHaveBeenCalledTimes(3);
+  expect(resetQuota).not.toHaveBeenCalled();
+});
+
+test.each([401, 403, 429, 503])(
+  'check now respects protected backoff after HTTP %d',
+  async (errorStatus) => {
+    const state = { status: 'error' as const, checkedAt: Date.now(), errorStatus, windows: [] };
+    useQuotaStore.setState({ codexQuota: { [file.name]: state } });
+    const fetchQuota = mock(async () => ({ windows: [] }));
+    await actions().readQuota(file, { ...QUOTA_ADAPTERS.codex, fetchQuota }, { immediate: true });
+    expect(fetchQuota).toHaveBeenCalledTimes(errorStatus === 503 ? 1 : 0);
+  }
+);
 
 test('no queries for disabled credentials or disconnected panels', async () => {
   const fetchQuota = mock(async () => ({ windows: [] }));
   const adapter = { ...QUOTA_ADAPTERS.codex, fetchQuota };
   await actions(true).readQuota(file, adapter);
   await actions().readQuota({ ...file, disabled: true }, adapter);
+  await actions(true).readQuota(file, adapter, { immediate: true });
+  await actions().readQuota({ ...file, disabled: true }, adapter, { immediate: true });
   expect(fetchQuota).not.toHaveBeenCalled();
 });
 

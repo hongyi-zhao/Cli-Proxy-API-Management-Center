@@ -35,7 +35,7 @@ export function AuthFileQuotaSection(props: AuthFileQuotaSectionProps) {
   const retainedClaudeUsage =
     quotaType === 'claude' && hasClaudeUsageData(quota as ClaudeQuotaState | undefined);
 
-  const { eligible, polling } = useQuotaAutoRefresh(
+  const { eligible, polling, checkNow } = useQuotaAutoRefresh(
     file,
     adapter,
     quota,
@@ -81,9 +81,11 @@ export function AuthFileQuotaSection(props: AuthFileQuotaSectionProps) {
         <adapter.Body quota={quota} classes={compactQuotaClasses} />
       ) : null}
       {retainedClaudeUsage && quota && <adapter.Body quota={quota} classes={compactQuotaClasses} />}
-      {((quotaStatus === 'success' && quota?.checkedAt) || resetQuotaAction) && (
+      {((quotaStatus === 'success' && quota?.checkedAt) ||
+        quotaStatus === 'error' ||
+        resetQuotaAction) && (
         <div className={styles.quotaCardActions}>
-          <QuotaUpdatedAt quota={quota} polling={polling} />
+          <QuotaUpdatedAt quota={quota} polling={polling} onCheck={checkNow} />
           {resetQuotaAction}
         </div>
       )}

@@ -45,7 +45,7 @@ export function useQuotaAutoRefresh(
           if (document.hidden || !navigator.onLine) return;
           // The browser may round a timer down or the wall clock can move backwards.
           if (quotaRefreshDelay(quota, Date.now(), openedAt) > 0) return schedule();
-          void readQuota(file, adapter, openedAt);
+          void readQuota(file, adapter, { openedAt });
         },
         quotaRefreshDelay(quota, Date.now(), openedAt)
       );
@@ -65,5 +65,10 @@ export function useQuotaAutoRefresh(
       window.removeEventListener('focus', schedule);
     };
   }, [active, adapter, confirming, disabled, eligible, file, quota, readQuota]);
-  return { eligible, polling: active && eligible && !disabled && !confirming };
+  const polling = active && eligible && !disabled && !confirming;
+  const checkNow = () => {
+    if (!polling || document.hidden || !navigator.onLine) return;
+    void readQuota(file, adapter, { immediate: true });
+  };
+  return { eligible, polling, checkNow };
 }

@@ -8,6 +8,9 @@ export function nextCodexCheck(startedAt: number, completedAt: number) {
   return (elapsed >= 0 && elapsed < CODEX_POLL_MS ? startedAt : completedAt) + CODEX_POLL_MS;
 }
 
+export const isQuotaBackoffState = (state?: QuotaCardState) =>
+  state?.status === 'error' && [401, 403, 429].includes(state.errorStatus ?? 0);
+
 /** Retry throttled or unauthorized accounts less often. A new visit always rechecks a previous success. */
 export function quotaRefreshDelay(
   state: QuotaCardState | undefined,
@@ -15,7 +18,7 @@ export function quotaRefreshDelay(
   openedAt = 0
 ): number {
   if (!state?.checkedAt || state.status === 'idle') return 0;
-  const slowRetry = state.status === 'error' && [401, 403, 429].includes(state.errorStatus ?? 0);
+  const slowRetry = isQuotaBackoffState(state);
   if (!slowRetry && state.checkedAt < openedAt) return 0;
   if (state.status === 'success' && state.nextCheckAt !== undefined) {
     // A system clock correction must not leave a future timestamp blocking all reads.

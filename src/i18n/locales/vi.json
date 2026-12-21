@@ -1637,6 +1637,7 @@
     "hide_details": "Ẩn chi tiết"
   },
   "quota_management": {
+    "check_now": "Kiểm tra ngay",
     "next_check": "Kiểm tra sau {{duration}}",
     "checking": "Đang kiểm tra…",
     "open_verification_link": "Mở liên kết xác minh",

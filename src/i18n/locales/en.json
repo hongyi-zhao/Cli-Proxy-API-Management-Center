@@ -1689,6 +1689,7 @@
     "hide_details": "Hide details"
   },
   "quota_management": {
+    "check_now": "Check now",
     "next_check": "Next check in {{duration}}",
     "checking": "Checking…",
     "open_verification_link": "Open verification link",

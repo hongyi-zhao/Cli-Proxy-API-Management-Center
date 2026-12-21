@@ -4,7 +4,7 @@ const origin = process.env.SYSTEM_TEST_ORIGIN;
 const playwright = process.env.SYSTEM_TEST_PLAYWRIGHT;
 
 test.skipIf(!origin || !playwright)(
-  'quota polling follows card and tab visibility',
+  'check now reschedules polling on either card and respects tab visibility',
   async () => {
     const { chromium } = await import(playwright!);
     const browser = await chromium.launch({ channel: 'chrome' });
@@ -53,11 +53,13 @@ test.skipIf(!origin || !playwright)(
       if (!(await remember.isChecked())) await remember.check({ force: true });
       await page.getByRole('button', { name: 'Login', exact: true }).click();
       const stamp = page.locator('article time[datetime]').first();
-      const manualControls = page.getByRole('button', {
+      const check = page.getByRole('button', { name: 'Check now', exact: true });
+      const retiredControls = page.getByRole('button', {
         name: /refresh quota|query quota|load quota|check quota/i,
       });
       await stamp.waitFor();
-      expect(await manualControls.count()).toBe(0);
+      expect(await retiredControls.count()).toBe(0);
+      expect(await check.count()).toBe(1);
       expect(reads).toEqual(['1']);
       const first = await stamp.getAttribute('datetime');
       const countdown = page.getByText(/Next check in/).first();
@@ -106,7 +108,8 @@ test.skipIf(!origin || !playwright)(
         third
       );
       expect(reads).toHaveLength(4);
-      expect(await manualControls.count()).toBe(0);
+      expect(await retiredControls.count()).toBe(0);
+      expect(await check.count()).toBe(1);
       await page.reload();
       await page.locator('time[datetime]').first().waitFor();
       await page.waitForLoadState('networkidle');
@@ -118,6 +121,7 @@ test.skipIf(!origin || !playwright)(
       });
       await page.clock.fastForward(65_000);
       expect(reads).toHaveLength(5);
+      expect(await check.isDisabled()).toBe(true);
       await page.evaluate(() => {
         Reflect.deleteProperty(navigator, 'onLine');
         window.dispatchEvent(new Event('online'));
@@ -128,7 +132,26 @@ test.skipIf(!origin || !playwright)(
       await page.getByText('83%', { exact: true }).first().waitFor();
       expect(reads).toHaveLength(6);
       expect(details).toBe(5);
-      expect(await manualControls.count()).toBe(0);
+      expect(await retiredControls.count()).toBe(0);
+      // Check the active credential ahead of its scheduled poll. The old
+      // timer must not fire at +15s, and cached detail reads stay bounded.
+      await page.clock.fastForward(6000);
+      await check.click();
+      await page.getByText('82%', { exact: true }).first().waitFor();
+      expect(reads).toHaveLength(7);
+      expect(details).toBe(5);
+      await page.clock.fastForward(10_000);
+      expect(reads).toHaveLength(7);
+      await page.clock.fastForward(6000);
+      await page.getByText('81%', { exact: true }).first().waitFor();
+      expect(reads).toHaveLength(8);
+      await page.goto(`${origin}/#/quota`);
+      await page.getByText('80%', { exact: true }).first().waitFor();
+      await check.focus();
+      await check.press('Enter');
+      await page.getByText('79%', { exact: true }).first().waitFor();
+      expect(reads).toHaveLength(10);
+      expect(details).toBe(6);
       expect(unexpected).toEqual([]);
     } finally {
       await browser.close();

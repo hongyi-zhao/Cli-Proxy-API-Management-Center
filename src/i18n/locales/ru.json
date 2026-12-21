@@ -1703,6 +1703,7 @@
     "hide_details": "Скрыть подробности"
   },
   "quota_management": {
+    "check_now": "Проверить сейчас",
     "next_check": "Проверка через {{duration}}",
     "checking": "Проверка…",
     "open_verification_link": "Открыть ссылку для подтверждения",

@@ -1682,6 +1682,7 @@
     "hide_details": "隐藏详情"
   },
   "quota_management": {
+    "check_now": "立即查询",
     "next_check": "{{duration}}后查询",
     "checking": "查询中…",
     "open_verification_link": "打开验证链接",

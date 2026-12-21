@@ -1682,6 +1682,7 @@
     "hide_details": "隱藏詳情"
   },
   "quota_management": {
+    "check_now": "立即查詢",
     "next_check": "{{duration}}後查詢",
     "checking": "查詢中…",
     "open_verification_link": "開啟驗證連結",
