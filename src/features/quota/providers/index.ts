@@ -35,6 +35,8 @@ import { XaiQuotaBody } from './xai/XaiQuotaBody';
 /** 所有 provider 额度状态的公共骨架（各 *QuotaState 的结构子集）。 */
 export interface QuotaCardState {
   status: 'idle' | 'loading' | 'success' | 'error';
+  checkedAt?: number;
+  refreshing?: boolean;
   error?: string;
   errorStatus?: number;
   validation?: AntigravityQuotaState['validation'];

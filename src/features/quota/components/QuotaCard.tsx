@@ -19,6 +19,8 @@ import {
 import { bindQuotaClasses } from '../types';
 import { QUOTA_ADAPTERS, type QuotaCardState } from '../providers';
 import { isQuotaRefreshDisabled, type QuotaFileEntry } from '../logic';
+import { useQuotaAutoRefresh } from '../hooks/useQuotaAutoRefresh';
+import { QuotaUpdatedAt } from './QuotaUpdatedAt';
 import { useClaudeResetGrants } from '../providers/claude/ClaudeResetGrants';
 import { ClaudeResetGrantDialog } from '../providers/claude/ClaudeResetGrantDialog';
 import { ClaudeResetGrantDetails } from '../providers/claude/ClaudeResetGrantDetails';
@@ -81,7 +83,7 @@ export function QuotaCard(props: QuotaCardProps) {
       : ({ '--card-delay': `${mountEntranceDelayMs}ms` } as CSSProperties);
 
   const status = quota?.status ?? 'idle';
-  const loading = status === 'loading';
+  const loading = status === 'loading' || Boolean(quota?.refreshing);
   const claudeReset = useClaudeResetGrants(
     file,
     entry.type === 'claude' && status !== 'idle',
@@ -134,6 +136,7 @@ export function QuotaCard(props: QuotaCardProps) {
     Boolean(adapter.resetQuota) &&
     quota !== undefined &&
     Boolean(adapter.canResetQuota?.(quota));
+  useQuotaAutoRefresh(file, adapter, quota, !canRefresh || resetting || claudeReset.busy);
 
   return (
     <article
@@ -185,7 +188,7 @@ export function QuotaCard(props: QuotaCardProps) {
             <IconRefreshCw size={15} aria-hidden="true" className={styles.idleGlyph} />
             <span className={styles.idleHint}>{t(`${adapter.i18nPrefix}.idle`)}</span>
           </button>
-        ) : loading && !retainedClaudeUsage ? (
+        ) : status === 'loading' && !retainedClaudeUsage ? (
           <div className={styles.skeleton} aria-busy="true">
             <span className={styles.srOnly}>{t(`${adapter.i18nPrefix}.loading`)}</span>
             {[0, 1].map((row) => (
@@ -226,6 +229,7 @@ export function QuotaCard(props: QuotaCardProps) {
 
       {status !== 'idle' && !glance && (
         <footer className={styles.actionRow}>
+          <QuotaUpdatedAt quota={quota} />
           {entry.type === 'claude' && (
             <button
               type="button"

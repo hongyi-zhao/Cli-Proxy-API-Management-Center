@@ -225,7 +225,7 @@ describe('sortQuotaEntries', () => {
   });
 
   test('sinks credentials with no instant, keeping their provider-grouped order', () => {
-    // Loading is click-to-fetch, so an unloaded tail is the normal case.
+    // Credentials on unseen pages may still be waiting for their first refresh.
     const sorted = sortQuotaEntries(
       entries,
       'soonest',

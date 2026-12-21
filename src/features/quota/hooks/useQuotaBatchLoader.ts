@@ -14,7 +14,7 @@ import { captureQuotaCacheGeneration, commitIfQuotaCacheCurrent } from '@/stores
 import { getStatusFromError } from '@/utils/quota';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import type { QuotaFileEntry } from '../logic';
-import { QUOTA_ADAPTERS, getQuotaSetter, type QuotaCardState } from '../providers';
+import { QUOTA_ADAPTERS, getQuotaMap, getQuotaSetter, type QuotaCardState } from '../providers';
 import { enrichQuotaInBackground } from '../quotaEnrichment';
 import type { QuotaProviderType } from '../providers/types';
 
@@ -41,6 +41,8 @@ export function useQuotaBatchLoader() {
       try {
         const groups = new Map<QuotaProviderType, QuotaFileEntry[]>();
         targets.forEach((entry) => {
+          const current = getQuotaMap(QUOTA_ADAPTERS[entry.type])[getQuotaCacheKey(entry.file)];
+          if (current?.status === 'loading' || current?.refreshing) return;
           const group = groups.get(entry.type) ?? [];
           group.push(entry);
           groups.set(entry.type, group);
@@ -88,10 +90,11 @@ export function useQuotaBatchLoader() {
                 commitIfQuotaCacheCurrent(
                   cacheGeneration,
                   () => {
-                    nextState[result.cacheKey] =
+                    const state =
                       result.status === 'success'
                         ? adapter.buildSuccessState(result.data)
                         : result.errorState;
+                    nextState[result.cacheKey] = { ...state, checkedAt: Date.now() };
                     committedStates.set(result.cacheKey, nextState[result.cacheKey]);
                   },
                   result.name

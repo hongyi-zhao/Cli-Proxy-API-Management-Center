@@ -30,6 +30,7 @@ test.skipIf(!origin || !playwright)(
         requires_sign_in: false,
       };
       const posts: Array<[string, unknown]> = [];
+      const usageReads: string[] = [];
       let callback = false;
       let holdStart = false;
       let releaseStart: () => void = () => {};
@@ -42,7 +43,18 @@ test.skipIf(!origin || !playwright)(
         }) => {
           const req = route.request();
           const path = new URL(req.url()).pathname.replace('/v8/management', '');
-          if (req.method() === 'POST') posts.push([path, req.postDataJSON()]);
+          if (req.method() === 'POST') {
+            const body = req.postDataJSON() as { method?: string; url?: string; authIndex?: string };
+            if (
+              path === '/requests/api-call' &&
+              body.method === 'GET' &&
+              body.url === 'https://chatgpt.com/backend-api/wham/usage'
+            ) {
+              usageReads.push(body.authIndex ?? '');
+              return route.fulfill({ json: { status_code: 503 } });
+            }
+            posts.push([path, body]);
+          }
           if (path === '/oauth/auth-url' && holdStart) {
             await new Promise<void>((resolve) => {
               releaseStart = resolve;
@@ -74,6 +86,7 @@ test.skipIf(!origin || !playwright)(
         }
       );
       await page.goto(`${origin}/#/auth-files`);
+      const firstQuotaRead = page.waitForResponse('**/requests/api-call');
       await page.locator('input[type=password]').fill('fixture-only');
       await page.getByRole('button', { name: 'Login', exact: true }).click();
 
@@ -84,6 +97,9 @@ test.skipIf(!origin || !playwright)(
       expect(await page.getByText('Fixture token revoked', { exact: true }).isVisible()).toBe(
         false
       );
+      // Only the healthy credential is eligible for a read. No OAuth command has run.
+      await firstQuotaRead;
+      expect(usageReads).toEqual(['9']);
       expect(posts).toEqual([]);
 
       // Opening the dialog is the intent: the targeted session starts without another click.

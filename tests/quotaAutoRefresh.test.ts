@@ -1,0 +1,97 @@
+import { afterEach, expect, mock, test } from 'bun:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { useQuotaActions } from '@/features/quota/hooks/useQuotaActions';
+import { QUOTA_ADAPTERS, type QuotaCardState } from '@/features/quota/providers';
+import { quotaRefreshDelay } from '@/features/quota/refreshPolicy';
+import { useNotificationStore, useQuotaStore } from '@/stores';
+
+const initial = useQuotaStore.getState();
+const notifications = useNotificationStore.getState();
+const file = { name: 'test.json', type: 'codex' };
+const cached = () => useQuotaStore.getState().codexQuota[file.name] as QuotaCardState | undefined;
+
+afterEach(() => {
+  useQuotaStore.setState(initial);
+  useNotificationStore.setState(notifications);
+});
+
+function actions(disabled = false) {
+  let result!: ReturnType<typeof useQuotaActions>;
+  function Harness() {
+    result = useQuotaActions(disabled);
+    return null;
+  }
+  renderToStaticMarkup(createElement(Harness));
+  return result;
+}
+
+test('load immediately on first view, reuse fresh results, catch up once after suspension', () => {
+  const result = { status: 'success', checkedAt: 1000 } as const;
+  expect(quotaRefreshDelay(undefined, 1000)).toBe(0);
+  expect(quotaRefreshDelay(result, 1000)).toBe(60_000);
+  expect(quotaRefreshDelay(result, 60_999)).toBe(1);
+  expect(quotaRefreshDelay(result, 61_000)).toBe(0);
+  expect(quotaRefreshDelay(result, 999_000)).toBe(0);
+  expect(quotaRefreshDelay(result, 500)).toBe(60_000);
+});
+
+test.each([401, 403, 429, 503])('limit retries after HTTP %d', (errorStatus) => {
+  const result = { status: 'error', errorStatus, checkedAt: 1000 } as const;
+  expect(quotaRefreshDelay(result, 1000)).toBe(errorStatus === 503 ? 60_000 : 300_000);
+});
+
+test('automatic reads share cache across cards, stay silent and never redeem credits', async () => {
+  const fetchQuota = mock(async () => ({ windows: [] }));
+  const resetQuota = mock(async () => ({ status: 'success' as const }));
+  const adapter = { ...QUOTA_ADAPTERS.codex, fetchQuota, resetQuota };
+  const before = useNotificationStore.getState().notifications.length;
+  const quotaPage = actions();
+  const authFiles = actions();
+  await Promise.all([
+    quotaPage.refreshQuota(file, adapter, 'auto'),
+    authFiles.refreshQuota(file, adapter, 'auto'),
+  ]);
+  expect(cached()?.status).toBe('success');
+  expect(cached()?.checkedAt).toBeGreaterThan(0);
+  await authFiles.refreshQuota(file, adapter, 'auto');
+  expect(fetchQuota).toHaveBeenCalledTimes(1);
+  expect(useNotificationStore.getState().notifications).toHaveLength(before);
+  await authFiles.refreshQuota(file, adapter);
+  expect(fetchQuota).toHaveBeenCalledTimes(2);
+  expect(useNotificationStore.getState().notifications).toHaveLength(before + 1);
+  expect(resetQuota).not.toHaveBeenCalled();
+});
+
+test('no queries for disabled credentials or disconnected panels', async () => {
+  const fetchQuota = mock(async () => ({ windows: [] }));
+  const adapter = { ...QUOTA_ADAPTERS.codex, fetchQuota };
+  await actions(true).refreshQuota(file, adapter, 'auto');
+  await actions().refreshQuota({ ...file, disabled: true }, adapter, 'auto');
+  expect(fetchQuota).not.toHaveBeenCalled();
+});
+
+test.each(['file', 'session'])('a stale response cannot repopulate a cleared %s', async (scope) => {
+  const previous = { status: 'success' as const, windows: [], checkedAt: 1 };
+  useQuotaStore.setState({ codexQuota: { [file.name]: previous } });
+  const adapter = { ...QUOTA_ADAPTERS.codex, fetchQuota: async () => ({ windows: [] }) };
+  const pending = actions().refreshQuota(file, adapter, 'auto');
+  expect(cached()?.status).toBe('success');
+  expect(cached()?.refreshing).toBe(true);
+  useQuotaStore.getState().clearQuotaCache(scope === 'file' ? [file.name] : undefined);
+  await pending;
+  expect(cached()).toBeUndefined();
+});
+
+test('failed reads stay visible and do not start an immediate retry loop', async () => {
+  const fetchQuota = mock(async () => {
+    throw new Error('unavailable');
+  });
+  const adapter = { ...QUOTA_ADAPTERS.codex, fetchQuota };
+  const { refreshQuota } = actions();
+  await refreshQuota(file, adapter, 'auto');
+  await refreshQuota(file, adapter, 'auto');
+  expect(fetchQuota).toHaveBeenCalledTimes(1);
+  expect(cached()?.status).toBe('error');
+  expect(cached()?.error).toBe('unavailable');
+});

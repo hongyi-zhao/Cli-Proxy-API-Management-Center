@@ -16,6 +16,7 @@ import type { AuthFileItem } from '@/types';
 import { getStatusFromError } from '@/utils/quota';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import { enrichQuotaInBackground } from '../quotaEnrichment';
+import { quotaRefreshDelay } from '../refreshPolicy';
 import { getQuotaMap, getQuotaSetter, type QuotaAdapter, type QuotaCardState } from '../providers';
 
 const getQuotaState = (adapter: QuotaAdapter, file: AuthFileItem): QuotaCardState | undefined =>
@@ -27,29 +28,36 @@ export function useQuotaActions(disableControls: boolean) {
   const [resettingQuotaName, setResettingQuotaName] = useState<string | null>(null);
 
   const refreshQuota = useCallback(
-    async (file: AuthFileItem, adapter: QuotaAdapter) => {
+    async (file: AuthFileItem, adapter: QuotaAdapter, mode: 'manual' | 'auto' = 'manual') => {
       if (disableControls || file.disabled) return;
       const cacheKey = getQuotaCacheKey(file);
       if (resettingQuotaName === cacheKey) return;
-      if (getQuotaState(adapter, file)?.status === 'loading') return;
+      const current = getQuotaState(adapter, file);
+      if (current?.status === 'loading' || current?.refreshing) return;
+      const auto = mode === 'auto';
+      if (auto && quotaRefreshDelay(current, Date.now()) > 0) return;
       const cacheGeneration = captureQuotaCacheGeneration(file.name);
       const setQuota = getQuotaSetter(adapter);
 
       setQuota((prev) => ({
         ...prev,
-        [cacheKey]: adapter.buildLoadingState(),
+        [cacheKey]:
+          auto && current?.status === 'success'
+            ? { ...current, refreshing: true }
+            : adapter.buildLoadingState(),
       }));
 
       try {
         const data = await adapter.fetchQuota(file, t);
         commitIfQuotaCacheCurrent(cacheGeneration, () => {
-          const successState = adapter.buildSuccessState(data);
+          const successState = { ...adapter.buildSuccessState(data), checkedAt: Date.now() };
           setQuota((prev) => ({
             ...prev,
             [cacheKey]: successState,
           }));
           void enrichQuotaInBackground(adapter, file, data, successState, t);
-          showNotification(t('auth_files.quota_refresh_success', { name: file.name }), 'success');
+          if (!auto)
+            showNotification(t('auth_files.quota_refresh_success', { name: file.name }), 'success');
         });
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : t('common.unknown_error');
@@ -57,12 +65,13 @@ export function useQuotaActions(disableControls: boolean) {
         commitIfQuotaCacheCurrent(cacheGeneration, () => {
           setQuota((prev) => ({
             ...prev,
-            [cacheKey]: adapter.buildErrorState(message, status, err),
+            [cacheKey]: { ...adapter.buildErrorState(message, status, err), checkedAt: Date.now() },
           }));
-          showNotification(
-            t('auth_files.quota_refresh_failed', { name: file.name, message }),
-            'error'
-          );
+          if (!auto)
+            showNotification(
+              t('auth_files.quota_refresh_failed', { name: file.name, message }),
+              'error'
+            );
         });
       }
     },
@@ -76,7 +85,8 @@ export function useQuotaActions(disableControls: boolean) {
       if (disableControls || file.disabled) return;
       const cacheKey = getQuotaCacheKey(file);
       const quota = getQuotaState(adapter, file);
-      if (quota?.status === 'loading' || resettingQuotaName === cacheKey) return;
+      if (quota?.status === 'loading' || quota?.refreshing || resettingQuotaName === cacheKey)
+        return;
 
       confirmResetCredit(file, quota, t, async (creditId) => {
         // A refresh or credential invalidation can replace the list while the picker is open.
@@ -92,7 +102,7 @@ export function useQuotaActions(disableControls: boolean) {
           commitIfQuotaCacheCurrent(cacheGeneration, () => {
             setQuota((prev) => ({
               ...prev,
-              [cacheKey]: state,
+              [cacheKey]: { ...state, checkedAt: Date.now() },
             }));
             if (state.status === 'error') {
               showNotification(state.error ?? t('common.unknown_error'), 'warning');
