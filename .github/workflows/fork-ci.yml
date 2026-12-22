@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -26,9 +27,17 @@ jobs:
       - name: Test, lint and build the single-file panel
         run: |
           bun install --frozen-lockfile
-          tag=$(git ls-remote --refs https://github.com/router-for-me/Cli-Proxy-API-Management-Center.git 'refs/tags/v*' |
-            awk -F/ '$3 ~ /^v[0-9]+[.][0-9]+[.][0-9]+$/ {print $3}' | sort -V | tail -1)
+          # Local verification clones the already synchronized upstream checkout.
+          # A later unrelated release must not change this candidate's version.
+          catalog=origin
+          if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+            catalog=https://github.com/router-for-me/Cli-Proxy-API-Management-Center.git
+          fi
+          git fetch -q --no-tags --no-write-fetch-head "$catalog" 'refs/tags/v*:refs/upstream-tags/v*'
+          tag=$(git for-each-ref --merged=HEAD --format='%(refname:strip=2)' refs/upstream-tags/ |
+            grep -E '^v[0-9]+[.][0-9]+[.][0-9]+$' | sort -V | tail -1)
           test -n "$tag"
+          git merge-base --is-ancestor "refs/upstream-tags/$tag" HEAD
           export VERSION="$tag+g${GITHUB_SHA:0:12}"
           bun run verify
           grep -Fq "$VERSION" dist/index.html
