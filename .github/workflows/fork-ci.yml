@@ -1,0 +1,40 @@
+name: Fork CI
+# The installer stages one immutable candidate. Promotion reuses this exact run.
+on:
+  push:
+    branches: ['ci/*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'hongyi-zhao/Cli-Proxy-API-Management-Center' && !github.event.deleted && github.ref_name == format('ci/{0}', github.sha)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Test, lint and build the single-file panel
+        run: |
+          bun install --frozen-lockfile
+          tag=$(git ls-remote --refs https://github.com/router-for-me/Cli-Proxy-API-Management-Center.git 'refs/tags/v*' |
+            awk -F/ '$3 ~ /^v[0-9]+[.][0-9]+[.][0-9]+$/ {print $3}' | sort -V | tail -1)
+          test -n "$tag"
+          export VERSION="$tag+g${GITHUB_SHA:0:12}"
+          bun run verify
+          grep -Fq "$VERSION" dist/index.html
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: panel-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist/index.html
+          if-no-files-found: error
+          retention-days: 14
