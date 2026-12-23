@@ -1683,6 +1683,9 @@
   },
   "quota_management": {
     "check_now": "立即查询",
+    "recovery_next": "额度已用尽，{{time}} 复查",
+    "check_recovery": "检查恢复",
+    "recovery_hint": "检查额度是否提前恢复、Credit 是否到账或是否新增重置次数。只查询，不会使用 Credit 或兑换重置。",
     "next_check": "{{duration}}后查询",
     "checking": "查询中…",
     "open_verification_link": "打开验证链接",

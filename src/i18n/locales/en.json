@@ -1690,6 +1690,9 @@
   },
   "quota_management": {
     "check_now": "Check now",
+    "recovery_next": "Quota exhausted · Recheck at {{time}}",
+    "check_recovery": "Check recovery",
+    "recovery_hint": "Check for an early refill, new credits or reset grants. This does not spend credits or redeem a reset.",
     "next_check": "Next check in {{duration}}",
     "checking": "Checking…",
     "open_verification_link": "Open verification link",

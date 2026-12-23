@@ -191,6 +191,73 @@ describe('Codex account credits', () => {
   });
 });
 
+describe('Codex recovery polling', () => {
+  const file = { name: 'blocked.json', type: 'codex', auth_index: 'test' };
+  const reset = Math.floor(Date.now() / 1000) + 7200;
+  const window = { used_percent: 100, reset_at: reset, limit_window_seconds: 604800 };
+  const blocked = { allowed: false, limit_reached: true, primary_window: window };
+
+  const read = async (changes: Partial<CodexUsagePayload> = {}, count: number | null = 0) => {
+    apiCallApi.request = async ({ url }) => {
+      if (url === CODEX_USAGE_URL)
+        return result(200, {
+          rate_limit: blocked,
+          credits: { balance: '0', unlimited: false },
+          ...changes,
+        });
+      if (url === CODEX_RATE_LIMIT_RESET_CREDITS_URL) {
+        return count === null ? result(503) : result(200, { available_count: count, credits: [] });
+      }
+      throw new Error('Unexpected URL');
+    };
+    return CODEX_CONFIG.buildSuccessState(await CODEX_CONFIG.fetchQuota(file, t)).recoveryResetAt;
+  };
+
+  test('use the earliest confirmed exhausted main window with a future reset', async () => {
+    expect(await read()).toBe(reset * 1000);
+    const earlier = { ...window, limit_window_seconds: 18000, reset_at: reset - 1200 };
+    expect(await read({ rate_limit: { ...blocked, secondary_window: earlier } })).toBe(
+      (reset - 1200) * 1000
+    );
+    expect(
+      await read({
+        rate_limit: {
+          ...blocked,
+          secondary_window: { ...earlier, used_percent: 11 },
+        },
+      })
+    ).toBe(reset * 1000);
+  });
+
+  test('never slow down for a review-only block, estimated usage or an uncertain reset', async () => {
+    expect(await read({ rate_limit: null, code_review_rate_limit: blocked })).toBeUndefined();
+    for (const rate_limit of [
+      { ...blocked, allowed: true },
+      { ...blocked, limit_reached: false },
+      { primary_window: window },
+      { ...blocked, primary_window: { ...window, used_percent: 99.9 } },
+      { ...blocked, primary_window: { reset_at: reset } },
+      { ...blocked, primary_window: { used_percent: 100 } },
+      { ...blocked, primary_window: { ...window, reset_at: 1 } },
+    ])
+      expect(await read({ rate_limit })).toBeUndefined();
+  });
+
+  test('check normally while funds or grants are possible or unknown', async () => {
+    for (const credits of [
+      null,
+      { balance: 'invalid' },
+      { balance: 2 },
+      { balance: '0', unlimited: true },
+      { balance: 0, has_credits: true },
+    ])
+      expect(await read({ credits })).toBeUndefined();
+    expect(await read({}, 1)).toBeUndefined();
+    expect(await read({}, null)).toBeUndefined();
+    expect(await read({ rate_limit_reset_credits: { available_count: 1 } })).toBeUndefined();
+  });
+});
+
 describe('Codex live subscription renewal', () => {
   test('updates live windows without repeating detail reads or crossing account identities', async () => {
     const file = {

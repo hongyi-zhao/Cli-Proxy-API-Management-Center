@@ -52,6 +52,12 @@ test('Codex uses request starts, skips missed ticks and handles clock correction
   expect(nextCodexCheck(2000, 1000)).toBe(16000);
 });
 
+test('Codex recovery checks are bounded by both the reset deadline and five minutes', () => {
+  expect(nextCodexCheck(1000, 3200, 3_600_000)).toBe(303_200);
+  expect(nextCodexCheck(1000, 3200, 4000)).toBe(4000);
+  expect(nextCodexCheck(1000, 3200, 3100)).toBe(16_000);
+});
+
 test.each([401, 403, 429, 503])('limit retries after HTTP %d', (errorStatus) => {
   const result = { status: 'error', errorStatus, checkedAt: 1000 } as const;
   expect(quotaRefreshDelay(result, 1200, 1100)).toBe(errorStatus === 503 ? 0 : 299_800);

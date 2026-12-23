@@ -56,11 +56,12 @@ export function useQuotaActions(disableControls: boolean) {
         const data = await adapter.fetchQuota(file, t, previous);
         commitIfQuotaCacheCurrent(cacheGeneration, () => {
           const checkedAt = Date.now();
+          const result = adapter.buildSuccessState(data);
           const successState = {
-            ...adapter.buildSuccessState(data),
+            ...result,
             checkedAt,
             ...(adapter.type === 'codex' && {
-              nextCheckAt: nextCodexCheck(startedAt, checkedAt),
+              nextCheckAt: nextCodexCheck(startedAt, checkedAt, result.recoveryResetAt),
             }),
           };
           setQuota((prev) => ({
@@ -113,7 +114,7 @@ export function useQuotaActions(disableControls: boolean) {
                 checkedAt,
                 ...(state.status === 'success' &&
                   adapter.type === 'codex' && {
-                    nextCheckAt: nextCodexCheck(checkedAt, checkedAt),
+                    nextCheckAt: nextCodexCheck(checkedAt, checkedAt, state.recoveryResetAt),
                   }),
               },
             }));

@@ -12,6 +12,8 @@ test.skipIf(!origin || !playwright)(
       const page = await browser.newPage({ locale: 'en-US', reducedMotion: 'reduce' });
       const reads: string[] = [];
       let details = 0;
+      let resetAt = 0;
+      let grants = 0;
       const unexpected: string[] = [];
       const files = [
         { name: 'active.json', type: 'codex', auth_index: '1' },
@@ -30,6 +32,18 @@ test.skipIf(!origin || !playwright)(
             if (method !== 'GET' || authIndex !== '1') unexpected.push(method + ':' + authIndex);
             if (url.endsWith('/wham/usage')) {
               reads.push(authIndex);
+              if (resetAt) {
+                const primary_window = {
+                  used_percent: 100,
+                  limit_window_seconds: 604800,
+                  reset_at: resetAt,
+                };
+                const body = {
+                  rate_limit: { allowed: false, limit_reached: true, primary_window },
+                  credits: { balance: '0', unlimited: false },
+                };
+                return route.fulfill({ json: { status_code: 200, body } });
+              }
               const primary_window = {
                 used_percent: 11 + reads.length,
                 limit_window_seconds: 18000,
@@ -40,7 +54,9 @@ test.skipIf(!origin || !playwright)(
             }
             if (!url.endsWith('/rate-limit-reset-credits')) unexpected.push(url);
             details++;
-            return route.fulfill({ json: { status_code: 200, body: { credits: [] } } });
+            return route.fulfill({
+              json: { status_code: 200, body: { available_count: grants, credits: [] } },
+            });
           }
           if (request.method() !== 'GET') unexpected.push(path);
           return route.fulfill({ json: path.endsWith('/credentials') ? { files } : {} });
@@ -152,6 +168,46 @@ test.skipIf(!origin || !playwright)(
       await page.getByText('79%', { exact: true }).first().waitFor();
       expect(reads).toHaveLength(10);
       expect(details).toBe(6);
+      // A blocked account stops the 15-second loop. An explicit check must still
+      // see a new grant even if the usage summary has not reported it yet.
+      resetAt = Math.floor((await page.evaluate(() => Date.now())) / 1000) + 3600;
+      await check.click();
+      const recovery = page.getByRole('button', { name: 'Check recovery', exact: true });
+      await recovery.waitFor();
+      expect(await recovery.getAttribute('title')).toContain('does not spend credits');
+      expect(await countdown.count()).toBe(0);
+      await page
+        .getByText(/Quota exhausted · Recheck at/)
+        .first()
+        .waitFor();
+      await page.clock.fastForward(16_000);
+      expect(reads).toHaveLength(11);
+      const previousDetails = details;
+      grants = 1;
+      await recovery.click();
+      await check.waitFor();
+      expect(details).toBe(previousDetails + 1);
+      expect(reads).toHaveLength(12);
+      grants = 0;
+      await page.goto(`${origin}/#/auth-files`);
+      await recovery.waitFor();
+      expect(reads).toHaveLength(13);
+      await page.clock.fastForward(290_000);
+      expect(reads).toHaveLength(13);
+      // The next read brings the deadline forward. Check at reset, then
+      // return to normal polling as soon as the upstream allows requests.
+      resetAt = Math.floor((await page.evaluate(() => Date.now())) / 1000) + 40;
+      await page.clock.fastForward(12_000);
+      await page.waitForLoadState('networkidle');
+      await recovery.waitFor();
+      expect(reads).toHaveLength(14);
+      resetAt = 0;
+      await page.clock.fastForward(30_000);
+      await check.waitFor();
+      expect(reads).toHaveLength(15);
+      await page.clock.fastForward(16_000);
+      await page.getByText('73%', { exact: true }).first().waitFor();
+      expect(reads).toHaveLength(16);
       expect(unexpected).toEqual([]);
     } finally {
       await browser.close();

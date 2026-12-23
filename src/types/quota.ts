@@ -301,6 +301,8 @@ export interface CodexQuotaWindow {
 export interface CodexQuotaState {
   status: 'idle' | 'loading' | 'success' | 'error';
   windows: CodexQuotaWindow[];
+  /** Earliest reset of a blocking text window when no credit or reset is available. */
+  recoveryResetAt?: number;
   /** Scope the optional subscription and reset-credit details to this exact account. */
   detailsSource?: { authIndex: string; accountId: string | null; startedAt: number };
   planType?: string | null;

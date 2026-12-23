@@ -55,6 +55,7 @@ type CodexResetCreditsData = {
 
 export type CodexQuotaData = {
   detailsSource: CodexQuotaState['detailsSource'];
+  recoveryResetAt?: number;
   planType: string | null;
   subscriptionActiveUntil: string | number | null;
   creditBalance: string | null;
@@ -65,6 +66,10 @@ export type CodexQuotaData = {
   rateLimitResetCreditsError: string;
   windows: CodexQuotaWindow[];
 };
+
+const codexWindowResetAt = (window: CodexUsageWindow) =>
+  resolveResetMs([window.reset_at, window.resetAt]) ??
+  parseOffsetSecondsToMs(window.reset_after_seconds ?? window.resetAfterSeconds, Date.now());
 
 export const buildCodexQuotaWindows = (
   payload: CodexUsagePayload,
@@ -113,9 +118,7 @@ export const buildCodexQuotaWindows = (
     const isLimitReached = Boolean(limitReached) || allowed === false;
     const usedPercent = usedPercentRaw ?? (isLimitReached && resetLabel !== '-' ? 100 : null);
     // Keep the raw instant beside the label — see utils/quota/resetInstants.
-    const resetAtMs =
-      resolveResetMs([window.reset_at, window.resetAt]) ??
-      parseOffsetSecondsToMs(window.reset_after_seconds ?? window.resetAfterSeconds, Date.now());
+    const resetAtMs = codexWindowResetAt(window);
     const periodHours = periodHoursFromSeconds(
       window.limit_window_seconds ?? window.limitWindowSeconds
     );
@@ -418,6 +421,37 @@ const fetchCodexResetCredits = async (
   }
 };
 
+// Never infer a block from a rounded percentage, a review quota or a model-specific limit.
+function recoveryResetAt(payload: CodexUsagePayload, data: CodexQuotaData): number | undefined {
+  const limit = payload.rate_limit ?? payload.rateLimit;
+  const reached = limit?.limit_reached ?? limit?.limitReached;
+  if (
+    !limit ||
+    limit.allowed === true ||
+    reached === false ||
+    (limit.allowed !== false && reached !== true) ||
+    payload.credits?.has_credits === true ||
+    data.creditsUnlimited ||
+    data.creditBalance === null ||
+    Number(data.creditBalance) !== 0 ||
+    data.rateLimitResetCreditsAvailableCount !== 0 ||
+    data.rateLimitResetCreditsApplicableAvailableCount !== 0 ||
+    data.rateLimitResetCreditsError ||
+    data.rateLimitResetCredits.length > 0
+  )
+    return;
+  const blocked = [
+    limit.primary_window ?? limit.primaryWindow,
+    limit.secondary_window ?? limit.secondaryWindow,
+  ].filter(
+    (w): w is CodexUsageWindow =>
+      !!w && normalizeNumberValue(w.used_percent ?? w.usedPercent) === 100
+  );
+  if (!blocked.length) return;
+  const reset = Math.min(...blocked.map((w) => codexWindowResetAt(w) ?? 0));
+  return Number.isFinite(reset) && reset > Date.now() ? reset : undefined;
+}
+
 const fetchCodexQuota = async (
   file: AuthFileItem,
   t: TFunction,
@@ -437,6 +471,8 @@ const fetchCodexQuota = async (
   const source = previous?.detailsSource;
   const cached =
     previous?.status === 'success' &&
+    // A manual recovery check must be able to discover a newly granted reset immediately.
+    previous.recoveryResetAt === undefined &&
     source?.authIndex === authIndex &&
     source.accountId === accountId &&
     startedAt >= source.startedAt &&
@@ -494,7 +530,7 @@ const fetchCodexQuota = async (
   const planType = planTypeFromUsage ?? planTypeFromFile;
   const subscriptionActiveUntil = liveSubscriptionActiveUntil ?? subscriptionActiveUntilFromFile;
   const windows = buildCodexQuotaWindows(payload, t);
-  return {
+  const data: CodexQuotaData = {
     detailsSource: cached?.detailsSource ?? { authIndex, accountId, startedAt },
     planType,
     subscriptionActiveUntil,
@@ -506,6 +542,11 @@ const fetchCodexQuota = async (
     rateLimitResetCreditsError: resetCreditsData.error,
     windows,
   };
+  // A grant can show up in the usage summary before the details endpoint catches up.
+  if (!usageResetCreditsData.availableCount && !resetCreditsData.applicableAvailableCount) {
+    data.recoveryResetAt = recoveryResetAt(payload, data);
+  }
+  return data;
 };
 
 const createCodexRedeemRequestId = (): string => {
@@ -604,6 +645,7 @@ export const CODEX_CONFIG: QuotaProviderData<CodexQuotaState, CodexQuotaData> = 
   }),
   buildSuccessState: (data) => ({
     status: 'success',
+    recoveryResetAt: data.recoveryResetAt,
     detailsSource: data.detailsSource,
     windows: data.windows,
     planType: data.planType,

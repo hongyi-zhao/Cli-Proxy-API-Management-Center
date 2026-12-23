@@ -52,6 +52,9 @@ export function QuotaUpdatedAt({
     ? t('logs.last_updated', { time: checked.toLocaleString(i18n.language) })
     : '';
   const busy = Boolean(quota.refreshing);
+  const recovery =
+    checked && quota.recoveryResetAt !== undefined && quota.recoveryResetAt > checked.getTime();
+  const action = recovery ? 'quota_management.check_recovery' : 'quota_management.check_now';
   return (
     <span className={styles.row}>
       {checked && (
@@ -59,9 +62,23 @@ export function QuotaUpdatedAt({
           <time dateTime={checked.toISOString()} title={label} aria-label={label}>
             {checked.toLocaleTimeString(i18n.language, { hour12: false })}
           </time>
-          {polling && online && !busy && quota.nextCheckAt !== undefined && (
-            <NextCheck at={quota.nextCheckAt} />
-          )}
+          {polling &&
+            online &&
+            !busy &&
+            quota.nextCheckAt !== undefined &&
+            (recovery ? (
+              <>
+                {' '}
+                ·{' '}
+                {t('quota_management.recovery_next', {
+                  time: new Date(quota.nextCheckAt).toLocaleTimeString(i18n.language, {
+                    hour12: false,
+                  }),
+                })}
+              </>
+            ) : (
+              <NextCheck at={quota.nextCheckAt} />
+            ))}
         </span>
       )}
       <Button
@@ -71,10 +88,11 @@ export function QuotaUpdatedAt({
         className={styles.check}
         disabled={!polling || !online || busy || isQuotaBackoffState(quota)}
         aria-busy={busy}
+        title={recovery ? t('quota_management.recovery_hint') : undefined}
         onClick={onCheck}
       >
         <IconRefreshCw size={13} aria-hidden="true" />
-        {t(busy ? 'quota_management.checking' : 'quota_management.check_now')}
+        {t(busy ? 'quota_management.checking' : action)}
       </Button>
     </span>
   );

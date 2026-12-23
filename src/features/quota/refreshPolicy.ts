@@ -1,9 +1,13 @@
 import type { QuotaCardState } from './providers';
 
 const CODEX_POLL_MS = 15_000;
+const CODEX_RECOVERY_MS = 5 * 60_000;
 
 /** Anchor to actual request starts. Skip missed polls instead of catching up in a burst. */
-export function nextCodexCheck(startedAt: number, completedAt: number) {
+export function nextCodexCheck(startedAt: number, completedAt: number, recoveryResetAt?: number) {
+  if (recoveryResetAt !== undefined && recoveryResetAt > completedAt) {
+    return Math.min(recoveryResetAt, completedAt + CODEX_RECOVERY_MS);
+  }
   const elapsed = completedAt - startedAt;
   return (elapsed >= 0 && elapsed < CODEX_POLL_MS ? startedAt : completedAt) + CODEX_POLL_MS;
 }

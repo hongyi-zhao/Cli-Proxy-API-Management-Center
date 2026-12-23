@@ -37,6 +37,7 @@ export interface QuotaCardState {
   status: 'idle' | 'loading' | 'success' | 'error';
   checkedAt?: number;
   nextCheckAt?: number;
+  recoveryResetAt?: number;
   refreshing?: boolean;
   error?: string;
   errorStatus?: number;
