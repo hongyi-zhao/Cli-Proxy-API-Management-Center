@@ -1,9 +1,11 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { useQuotaActions } from '@/features/quota/hooks/useQuotaActions';
 import { QUOTA_ADAPTERS, type QuotaCardState } from '@/features/quota/providers';
 import { nextCodexCheck, quotaRefreshDelay } from '@/features/quota/refreshPolicy';
+import { authFilesApi } from '@/services/api/authFiles';
+import { apiClient } from '@/services/api/client';
 import { useNotificationStore, useQuotaStore } from '@/stores';
 
 const initial = useQuotaStore.getState();
@@ -14,6 +16,25 @@ const cached = () => useQuotaStore.getState().codexQuota[file.name] as QuotaCard
 afterEach(() => {
   useQuotaStore.setState(initial);
   useNotificationStore.setState(notifications);
+});
+
+test('recovery checks only report timestamps supplied by the gateway', async () => {
+  const get = spyOn(apiClient, 'get')
+    .mockResolvedValueOnce({ refresh: false, usage_checked_at: '2026-01-01T08:11:22.123456789Z' })
+    .mockResolvedValueOnce({ refresh: false, usage_checked_at: 'invalid' })
+    .mockResolvedValueOnce({ refresh: true });
+  try {
+    const signal = new AbortController().signal;
+    const check = () => authFilesApi.checkCodexRecovery('1', signal);
+    expect(await check()).toEqual({
+      refresh: false,
+      usageCheckedAt: Date.parse('2026-01-01T08:11:22.123Z'),
+    });
+    expect((await check()).usageCheckedAt).toBeUndefined();
+    expect(await check()).toEqual({ refresh: true, usageCheckedAt: undefined });
+  } finally {
+    get.mockRestore();
+  }
 });
 
 function actions(disabled = false) {

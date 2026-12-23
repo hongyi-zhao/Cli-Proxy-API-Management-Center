@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { isRuntimeOnlyAuthFile } from '@/features/authFiles/constants';
 import { fileNeedsRecoverySignIn } from '@/features/authFiles/recoveryValue';
@@ -21,6 +21,13 @@ export function useQuotaAutoRefresh(
   const confirming = useNotificationStore((state) => state.confirmation.isOpen);
   const { readQuota } = useQuotaActions(disabled);
   const opened = useRef<number | null>(null);
+  // A local poll is not a quota observation. Keep its upstream timestamp separate
+  // from the full read, so it cannot postpone the next full check.
+  const [observation, setObservation] = useState<{
+    index: string;
+    quota: QuotaCardState;
+    at: number;
+  }>();
   const active = layer?.isCurrentLayer !== false;
   const recoveryIndex =
     adapter.type === 'codex' &&
@@ -52,16 +59,32 @@ export function useQuotaAutoRefresh(
     // Ask only the local gateway for recovery. It coalesces usage checks with
     // real requests. Keep the reset/deadline timer independent of this hint.
     const watch = async () => {
-      if (!recoveryIndex || disposed || document.hidden || !navigator.onLine || hintRequest) return;
+      if (
+        !quota ||
+        !recoveryIndex ||
+        disposed ||
+        document.hidden ||
+        !navigator.onLine ||
+        hintRequest
+      )
+        return;
       hintRequest = new AbortController();
-      const refresh = await authFilesApi
+      const hint = await authFilesApi
         .checkCodexRecovery(recoveryIndex, hintRequest.signal)
-        .catch(() => false);
+        .catch(() => undefined);
       hintRequest = undefined;
       if (disposed || document.hidden || !navigator.onLine) return;
-      if (refresh) {
+      if (hint?.refresh) {
         void readQuota(file, adapter, { immediate: true });
       } else {
+        const at = hint?.usageCheckedAt;
+        if (at !== undefined) {
+          setObservation((old) =>
+            old?.index === recoveryIndex && old.quota === quota && old.at >= at
+              ? old
+              : { index: recoveryIndex, quota, at }
+          );
+        }
         hintTimer = window.setTimeout(watch, 5000);
       }
     };
@@ -103,5 +126,13 @@ export function useQuotaAutoRefresh(
     if (!polling || document.hidden || !navigator.onLine) return;
     void readQuota(file, adapter, { immediate: true });
   };
-  return { eligible, polling, checkNow, watchingRecovery: Boolean(recoveryIndex) };
+  const recoveryWatch = recoveryIndex
+    ? {
+        checkedAt:
+          observation?.index === recoveryIndex && observation.quota === quota
+            ? observation.at
+            : undefined,
+      }
+    : undefined;
+  return { eligible, polling, checkNow, recoveryWatch };
 }

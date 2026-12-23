@@ -38,12 +38,12 @@ const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== 
 export function QuotaUpdatedAt({
   quota,
   polling,
-  watchingRecovery,
+  recoveryWatch,
   onCheck,
 }: {
   quota?: QuotaCardState;
   polling: boolean;
-  watchingRecovery: boolean;
+  recoveryWatch?: { checkedAt?: number };
   onCheck: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -56,37 +56,51 @@ export function QuotaUpdatedAt({
   const busy = Boolean(quota.refreshing);
   const recovery =
     checked && quota.recoveryResetAt !== undefined && quota.recoveryResetAt > checked.getTime();
+  const scheduled = polling && online && !busy && quota.nextCheckAt !== undefined;
+  const observation = recoveryWatch?.checkedAt;
+  const time = (at: Date) => (
+    <time dateTime={at.toISOString()} title={at.toLocaleString(i18n.language)}>
+      {at.toLocaleTimeString(i18n.language, { hour12: false })}
+    </time>
+  );
   const action = recovery ? 'quota_management.check_recovery' : 'quota_management.check_now';
   return (
     <span className={styles.row}>
-      {checked && (
-        <span className={styles.time}>
-          <time dateTime={checked.toISOString()} title={label} aria-label={label}>
-            {checked.toLocaleTimeString(i18n.language, { hour12: false })}
-          </time>
-          {polling &&
-            online &&
-            !busy &&
-            quota.nextCheckAt !== undefined &&
-            (recovery ? (
+      {recovery && checked ? (
+        <span className={styles.recovery}>
+          <span className={styles.status}>
+            {t(
+              scheduled && recoveryWatch
+                ? 'quota_management.recovery_watch'
+                : 'quota_management.recovery_exhausted'
+            )}
+          </span>
+          <span className={styles.schedule}>
+            <span>
+              {t(
+                observation ? 'quota_management.last_detection' : 'quota_management.last_full_check'
+              )}
+            </span>
+            {time(observation ? new Date(observation) : checked)}
+            {scheduled && quota.nextCheckAt !== undefined && (
               <>
-                {' '}
-                ·{' '}
-                {t(
-                  watchingRecovery
-                    ? 'quota_management.recovery_watch'
-                    : 'quota_management.recovery_next',
-                  {
-                    time: new Date(quota.nextCheckAt).toLocaleTimeString(i18n.language, {
-                      hour12: false,
-                    }),
-                  }
-                )}
+                <span title={t('quota_management.full_check_hint')}>
+                  {t('quota_management.next_full_check')}
+                </span>
+                {time(new Date(quota.nextCheckAt))}
               </>
-            ) : (
-              <NextCheck at={quota.nextCheckAt} />
-            ))}
+            )}
+          </span>
         </span>
+      ) : (
+        checked && (
+          <span className={styles.time}>
+            <time dateTime={checked.toISOString()} title={label} aria-label={label}>
+              {checked.toLocaleTimeString(i18n.language, { hour12: false })}
+            </time>
+            {scheduled && quota.nextCheckAt !== undefined && <NextCheck at={quota.nextCheckAt} />}
+          </span>
+        )
       )}
       <Button
         type="button"

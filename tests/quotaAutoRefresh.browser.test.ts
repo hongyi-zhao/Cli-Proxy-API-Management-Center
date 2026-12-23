@@ -16,6 +16,7 @@ test.skipIf(!origin || !playwright)(
       let grants = 0;
       let hints = 0;
       let recovered = false;
+      let usageCheckedAt: string | undefined;
       const unexpected: string[] = [];
       const files = [
         { name: 'active.json', type: 'codex', auth_index: '1', codex_recovery_check: false },
@@ -37,7 +38,9 @@ test.skipIf(!origin || !playwright)(
               unexpected.push(path);
             }
             hints++;
-            return route.fulfill({ json: { refresh: recovered } });
+            return route.fulfill({
+              json: { refresh: recovered, usage_checked_at: usageCheckedAt },
+            });
           }
           if (path.endsWith('/requests/api-call')) {
             const { authIndex, method, url } = request.postDataJSON();
@@ -184,14 +187,18 @@ test.skipIf(!origin || !playwright)(
       // see a new grant even if the usage summary has not reported it yet.
       resetAt = Math.floor((await page.evaluate(() => Date.now())) / 1000) + 3600;
       await check.click();
-      const recovery = page.getByRole('button', { name: 'Check recovery', exact: true });
+      const recovery = page.getByRole('button', { name: 'Check recovery now', exact: true });
       await recovery.waitFor();
       expect(await recovery.getAttribute('title')).toContain('does not spend credits');
       expect(await countdown.count()).toBe(0);
-      await page
-        .getByText(/Quota exhausted · Recheck at/)
-        .first()
-        .waitFor();
+      await page.getByText('Quota exhausted', { exact: true }).waitFor();
+      const fullCheck = page.getByText('Last full check', { exact: true });
+      const schedule = page
+        .getByText('Next full check', { exact: true })
+        .locator('..')
+        .locator('time');
+      await fullCheck.waitFor();
+      expect(await schedule.count()).toBe(2);
       await page.clock.fastForward(16_000);
       expect(reads).toHaveLength(11);
       const previousDetails = details;
@@ -233,17 +240,35 @@ test.skipIf(!origin || !playwright)(
         .waitFor();
       await recovery.waitFor();
       expect(reads).toHaveLength(17);
+      await fullCheck.waitFor();
+      const full = await schedule.first().getAttribute('datetime');
+      const deadline = await schedule.last().getAttribute('datetime');
+      expect(Date.parse(deadline) - Date.parse(full)).toBe(300_000);
+      const observed = new Date(Date.parse(full) + 3000).toISOString();
+      usageCheckedAt = observed.replace('Z', '456789Z');
       const hint = page.waitForResponse(/\/credentials\/codex-recovery/);
       await page.clock.fastForward(5500);
       await hint;
+      await page.getByText('Last usage check', { exact: true }).waitFor({ timeout: 5000 });
+      expect(await schedule.first().getAttribute('datetime')).toBe(observed);
+      expect(await schedule.last().getAttribute('datetime')).toBe(deadline);
       expect(hints).toBe(1);
+      // An older cached observation must not move either of the displayed times.
+      usageCheckedAt = full;
+      const cached = page.waitForResponse(/\/credentials\/codex-recovery/);
+      await page.clock.fastForward(5500);
+      await cached;
+      await page.waitForLoadState('networkidle');
+      expect(await schedule.first().getAttribute('datetime')).toBe(observed);
+      expect(await schedule.last().getAttribute('datetime')).toBe(deadline);
+      expect(hints).toBe(2);
       expect(reads).toHaveLength(17);
       await page.evaluate(() => {
         Object.defineProperty(document, 'hidden', { configurable: true, value: true });
         document.dispatchEvent(new Event('visibilitychange'));
       });
       await page.clock.fastForward(65_000);
-      expect(hints).toBe(1);
+      expect(hints).toBe(2);
       recovered = true;
       resetAt = 0;
       await page.evaluate(() => {
@@ -252,10 +277,10 @@ test.skipIf(!origin || !playwright)(
       });
       await page.clock.fastForward(5500);
       await check.waitFor({ timeout: 5000 });
-      expect(hints).toBe(2);
+      expect(hints).toBe(3);
       expect(reads).toHaveLength(18);
       await page.clock.fastForward(6000);
-      expect(hints).toBe(2);
+      expect(hints).toBe(3);
       expect(unexpected).toEqual([]);
     } finally {
       await browser.close();

@@ -33,3 +33,31 @@
   font-variant-numeric: tabular-nums;
   text-wrap: pretty;
 }
+
+.recovery {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.schedule {
+  display: grid;
+  grid-template-columns: minmax(0, auto) max-content;
+  gap: 1px 12px;
+  justify-content: start;
+
+  time {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--text-primary);
+  }
+}

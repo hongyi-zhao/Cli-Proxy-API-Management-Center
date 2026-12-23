@@ -598,14 +598,21 @@ export interface AuthFileCooldownResetResponse {
 }
 
 export const authFilesApi = {
-  async checkCodexRecovery(authIndex: string, signal: AbortSignal): Promise<boolean> {
+  async checkCodexRecovery(authIndex: string, signal: AbortSignal) {
     const assertConnection = guardConfigConnection();
-    const result = await apiClient.get<{ refresh?: boolean }>('/credentials/codex-recovery', {
-      params: { auth_index: authIndex },
-      signal,
-    });
+    const result = await apiClient.get<{ refresh?: boolean; usage_checked_at?: string }>(
+      '/credentials/codex-recovery',
+      {
+        params: { auth_index: authIndex },
+        signal,
+      }
+    );
     assertConnection();
-    return result?.refresh === true;
+    const at = parseTimestampMs(result?.usage_checked_at);
+    return {
+      refresh: result?.refresh === true,
+      usageCheckedAt: Number.isFinite(at) && at > 0 ? at : undefined,
+    };
   },
 
   list: async (lookup?: AuthFileLookup) =>

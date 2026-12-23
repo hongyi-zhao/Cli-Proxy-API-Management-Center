@@ -135,7 +135,7 @@ export function QuotaCard(props: QuotaCardProps) {
     Boolean(adapter.resetQuota) &&
     quota !== undefined &&
     Boolean(adapter.canResetQuota?.(quota));
-  const { eligible, polling, checkNow, watchingRecovery } = useQuotaAutoRefresh(
+  const { eligible, polling, checkNow, recoveryWatch } = useQuotaAutoRefresh(
     file,
     adapter,
     quota,
@@ -226,7 +226,7 @@ export function QuotaCard(props: QuotaCardProps) {
           <QuotaUpdatedAt
             quota={quota}
             polling={polling}
-            watchingRecovery={watchingRecovery}
+            recoveryWatch={recoveryWatch}
             onCheck={checkNow}
           />
           {showClaudeReset && (
