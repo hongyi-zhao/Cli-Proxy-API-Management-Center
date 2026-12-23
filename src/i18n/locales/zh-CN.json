@@ -1,4 +1,13 @@
 {
+  "proxyRoute": {
+    "label": "代理出口",
+    "inherit": "继承默认",
+    "auto": "按域名自动分流",
+    "direct": "直接连接",
+    "http": "HTTP",
+    "socks5": "SOCKS5",
+    "custom": "自定义"
+  },
   "recovery": {
     "sign_in": "重新登录",
     "sign_in_required": "需要重新登录",

@@ -1,3 +1,4 @@
+import { ProxyPreset } from '@/components/ui/ProxyPreset';
 import { useCallback, useId, useMemo, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
@@ -205,6 +206,13 @@ export function AuthFileDetailsSheet(props: AuthFileDetailsSheetProps) {
                   />
                   <Input
                     label={t('auth_files.proxy_url_label')}
+                    note={
+                      <ProxyPreset
+                        value={editor.proxyUrl}
+                        disabled={disableControls || editor.saving || !editor.json}
+                        onChange={(v) => onChange('proxyUrl', v)}
+                      />
+                    }
                     value={editor.proxyUrl}
                     placeholder={t('auth_files.proxy_url_placeholder')}
                     disabled={disableControls || editor.saving || !editor.json}

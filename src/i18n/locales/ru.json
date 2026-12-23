@@ -1,4 +1,13 @@
 {
+  "proxyRoute": {
+    "label": "Маршрут",
+    "inherit": "Наследовать",
+    "auto": "По домену",
+    "direct": "Напрямую",
+    "http": "HTTP",
+    "socks5": "SOCKS5",
+    "custom": "Свой прокси"
+  },
   "recovery": {
     "sign_in": "Войти повторно",
     "sign_in_required": "Требуется вход",

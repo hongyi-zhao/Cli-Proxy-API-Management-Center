@@ -135,6 +135,7 @@ const splitHostPort = (host: string): { hostname: string; port: string } => {
 export function checkLoginProxyUrl(raw: string): LoginProxyCheck {
   const trimmed = raw.trim();
   if (!trimmed) return { kind: 'empty' };
+  if (trimmed === 'direct') return { kind: 'valid', url: trimmed };
   const invalid: LoginProxyCheck = { kind: 'invalid' };
 
   // url.Parse: fragment first, then control characters, then the scheme.

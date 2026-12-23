@@ -1,3 +1,4 @@
+import { ProxyPreset } from '@/components/ui/ProxyPreset';
 import {
   useEffect,
   useId,
@@ -623,14 +624,22 @@ function ProviderFields({
             {memberField(
               'proxyUrl',
               t('providersPage.form.proxyUrl'),
-              <input
-                id={`${fid}-proxy`}
-                className={styles.input}
-                value={form.proxyUrl}
-                onChange={(e) => updateField('proxyUrl', e.target.value)}
-                placeholder="http://127.0.0.1:7890"
-                disabled={mutating}
-              />,
+              <>
+                <ProxyPreset
+                  value={form.proxyUrl}
+                  disabled={mutating}
+                  overrideOnly={scope === 'member'}
+                  onChange={(proxyUrl) => updateField('proxyUrl', proxyUrl)}
+                />
+                <input
+                  id={`${fid}-proxy`}
+                  className={styles.input}
+                  value={form.proxyUrl}
+                  onChange={(e) => updateField('proxyUrl', e.target.value)}
+                  placeholder="http://127.0.0.1:7890"
+                  disabled={mutating}
+                />
+              </>,
               `${fid}-proxy`
             )}
           </div>

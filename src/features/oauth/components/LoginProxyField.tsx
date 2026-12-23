@@ -1,3 +1,4 @@
+import { ProxyPreset } from '@/components/ui/ProxyPreset';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconChevronDown, IconNetwork } from '@/components/ui/icons';
@@ -89,6 +90,7 @@ export function LoginProxyField({ value, rejectedValue, onChange }: LoginProxyFi
       </button>
 
       <div id={panelId} className={styles.panel} hidden={!expanded}>
+        <ProxyPreset value={value} onChange={onChange} />
         <label className={styles.label} htmlFor={inputId}>
           {t('auth_login.login_proxy_label')}
         </label>

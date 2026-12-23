@@ -216,7 +216,7 @@ describe('login proxy validation mirrors the backend', () => {
   const rejected = [
     'ftp://host:21', // scheme: only http, https, socks5, socks5h
     'socks4://host:1080',
-    'direct', // "direct"/"none" are not a concrete proxy
+    'direct://',
     'none',
     'proxy.example.com', // no scheme
     'host:8080',
@@ -270,6 +270,7 @@ describe('login proxy validation mirrors the backend', () => {
 
 describe('login proxy request planning', () => {
   test('all providers send a valid proxy and refuse an invalid one', () => {
+    expect(planLoginProxy(' direct ')).toEqual({ kind: 'proxy', url: 'direct' });
     expect(planLoginProxy('')).toEqual({ kind: 'none' });
     expect(planLoginProxy('   ')).toEqual({ kind: 'none' });
     expect(planLoginProxy(` ${PROXY} `)).toEqual({ kind: 'proxy', url: PROXY });

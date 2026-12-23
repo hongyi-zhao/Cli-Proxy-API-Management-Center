@@ -1,4 +1,13 @@
 {
+  "proxyRoute": {
+    "label": "Proxy route",
+    "inherit": "Inherit",
+    "auto": "Automatic by domain",
+    "direct": "Direct",
+    "http": "HTTP",
+    "socks5": "SOCKS5",
+    "custom": "Custom"
+  },
   "recovery": {
     "sign_in": "Sign in again",
     "sign_in_required": "Sign-in required",

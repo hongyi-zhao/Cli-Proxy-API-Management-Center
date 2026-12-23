@@ -1,3 +1,4 @@
+import { ProxyPreset } from '@/components/ui/ProxyPreset';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sponsorConflictMessage } from '../../sponsorBundle';
@@ -627,6 +628,11 @@ function SponsorKeyEntryCard({
               <label className={styles.label} htmlFor={`${formId}-group-${index}-proxy`}>
                 {t('providersPage.form.proxyUrl')}
               </label>
+              <ProxyPreset
+                value={entry.proxyUrl}
+                disabled={mutating}
+                onChange={(proxyUrl) => updateEntry({ proxyUrl })}
+              />
               <input
                 id={`${formId}-group-${index}-proxy`}
                 className={styles.input}

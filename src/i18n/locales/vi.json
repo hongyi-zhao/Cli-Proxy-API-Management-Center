@@ -1,4 +1,13 @@
 {
+  "proxyRoute": {
+    "label": "Tuyến proxy",
+    "inherit": "Kế thừa",
+    "auto": "Tự động theo tên miền",
+    "direct": "Trực tiếp",
+    "http": "HTTP",
+    "socks5": "SOCKS5",
+    "custom": "Tùy chỉnh"
+  },
   "recovery": {
     "sign_in": "Đăng nhập lại",
     "sign_in_required": "Cần đăng nhập",

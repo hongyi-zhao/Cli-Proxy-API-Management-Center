@@ -1,4 +1,13 @@
 {
+  "proxyRoute": {
+    "label": "프록시 경로",
+    "inherit": "기본값 상속",
+    "auto": "도메인별 자동",
+    "direct": "직접 연결",
+    "http": "HTTP",
+    "socks5": "SOCKS5",
+    "custom": "사용자 지정"
+  },
   "recovery": {
     "sign_in": "다시 로그인",
     "sign_in_required": "로그인 필요",

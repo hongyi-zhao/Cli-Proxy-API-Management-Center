@@ -1,4 +1,13 @@
 {
+  "proxyRoute": {
+    "label": "Proxy yolu",
+    "inherit": "Devral",
+    "auto": "Alan adına göre",
+    "direct": "Doğrudan",
+    "http": "HTTP",
+    "socks5": "SOCKS5",
+    "custom": "Özel"
+  },
   "recovery": {
     "sign_in": "Yeniden oturum aç",
     "sign_in_required": "Oturum açmak gerekiyor",

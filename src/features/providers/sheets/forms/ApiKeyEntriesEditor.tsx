@@ -1,3 +1,4 @@
+import { ProxyPreset } from '@/components/ui/ProxyPreset';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -234,6 +235,11 @@ export function ApiKeyEntriesEditor({
                     <label className={styles.label} htmlFor={`${fid}-${idx}-proxy`}>
                       {t('providersPage.form.proxyUrl')}
                     </label>
+                    <ProxyPreset
+                      value={entry.proxyUrl}
+                      disabled={mutating}
+                      onChange={(proxyUrl) => onUpdate(idx, { proxyUrl })}
+                    />
                     <input
                       id={`${fid}-${idx}-proxy`}
                       className={styles.input}
