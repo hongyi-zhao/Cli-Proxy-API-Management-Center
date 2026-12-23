@@ -204,20 +204,20 @@ export function AuthFileDetailsSheet(props: AuthFileDetailsSheetProps) {
                     disabled={disableControls || editor.saving || !editor.json}
                     onChange={(e) => onChange('prefix', e.target.value)}
                   />
-                  <Input
-                    label={t('auth_files.proxy_url_label')}
-                    note={
-                      <ProxyPreset
-                        value={editor.proxyUrl}
-                        disabled={disableControls || editor.saving || !editor.json}
-                        onChange={(v) => onChange('proxyUrl', v)}
-                      />
-                    }
-                    value={editor.proxyUrl}
-                    placeholder={t('auth_files.proxy_url_placeholder')}
-                    disabled={disableControls || editor.saving || !editor.json}
-                    onChange={(e) => onChange('proxyUrl', e.target.value)}
-                  />
+                  <div>
+                    <Input
+                      label={t('auth_files.proxy_url_label')}
+                      value={editor.proxyUrl}
+                      placeholder={t('auth_files.proxy_url_placeholder')}
+                      disabled={disableControls || editor.saving || !editor.json}
+                      onChange={(e) => onChange('proxyUrl', e.target.value)}
+                    />
+                    <ProxyPreset
+                      value={editor.proxyUrl}
+                      disabled={disableControls || editor.saving || !editor.json}
+                      onChange={(v) => onChange('proxyUrl', v)}
+                    />
+                  </div>
                   <Input
                     label={t('auth_files.priority_label')}
                     value={editor.priority}
