@@ -1639,6 +1639,7 @@
   "quota_management": {
     "check_now": "Kiểm tra ngay",
     "recovery_next": "Đã hết hạn mức · Kiểm tra lại lúc {{time}}",
+    "recovery_watch": "Đã hết hạn mức · Đang theo dõi khôi phục · Cập nhật chi tiết lúc {{time}}",
     "check_recovery": "Kiểm tra khôi phục",
     "recovery_hint": "Kiểm tra xem hạn mức đã được khôi phục sớm, có thêm tín dụng hoặc lượt đặt lại hay chưa. Thao tác này không dùng tín dụng hay lượt đặt lại.",
     "next_check": "Kiểm tra sau {{duration}}",

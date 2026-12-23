@@ -79,6 +79,7 @@ export interface AuthFileItem {
   disabled?: boolean;
   unavailable?: boolean;
   quotaBlocked?: boolean;
+  codexRecoveryCheck?: boolean;
   status?: string;
   statusMessage?: string;
   lastRefresh?: string | number;

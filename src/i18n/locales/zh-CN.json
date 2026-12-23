@@ -1684,6 +1684,7 @@
   "quota_management": {
     "check_now": "立即查询",
     "recovery_next": "额度已用尽，{{time}} 复查",
+    "recovery_watch": "额度已用尽 · 自动检测恢复 · {{time}} 更新明细",
     "check_recovery": "检查恢复",
     "recovery_hint": "检查额度是否提前恢复、Credit 是否到账或是否新增重置次数。只查询，不会使用 Credit 或兑换重置。",
     "next_check": "{{duration}}后查询",

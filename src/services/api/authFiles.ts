@@ -317,6 +317,7 @@ const normalizeAuthFileEntry = (
     ...entry,
     recovery: normalizeCredentialRecovery(entry),
     quotaBlocked: readBooleanField(entry.quota_blocked ?? entry.quotaBlocked),
+    codexRecoveryCheck: entry.codex_recovery_check === true,
     siwcBindSupported: entry.siwc_bind_supported === true,
     useSiwc: entry.use_siwc === true,
     siwcBound: entry.siwc_bound === true,
@@ -597,6 +598,16 @@ export interface AuthFileCooldownResetResponse {
 }
 
 export const authFilesApi = {
+  async checkCodexRecovery(authIndex: string, signal: AbortSignal): Promise<boolean> {
+    const assertConnection = guardConfigConnection();
+    const result = await apiClient.get<{ refresh?: boolean }>('/credentials/codex-recovery', {
+      params: { auth_index: authIndex },
+      signal,
+    });
+    assertConnection();
+    return result?.refresh === true;
+  },
+
   list: async (lookup?: AuthFileLookup) =>
     normalizeAuthFilesResponse(
       await apiClient.get<AuthFilesResponse>(

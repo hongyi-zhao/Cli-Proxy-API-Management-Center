@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { isRuntimeOnlyAuthFile } from '@/features/authFiles/constants';
 import { fileNeedsRecoverySignIn } from '@/features/authFiles/recoveryValue';
+import { authFilesApi } from '@/services/api';
+import { normalizeAuthIndex } from '@/utils/authIndex';
 import { useNotificationStore } from '@/stores';
 import type { AuthFileItem } from '@/types';
 import type { QuotaAdapter, QuotaCardState } from '../providers';
@@ -20,6 +22,13 @@ export function useQuotaAutoRefresh(
   const { readQuota } = useQuotaActions(disabled);
   const opened = useRef<number | null>(null);
   const active = layer?.isCurrentLayer !== false;
+  const recoveryIndex =
+    adapter.type === 'codex' &&
+    file.codexRecoveryCheck &&
+    quota?.status === 'success' &&
+    quota.recoveryResetAt !== undefined
+      ? normalizeAuthIndex(file.authIndex ?? file['auth_index'])
+      : null;
   const eligible =
     !file.disabled &&
     !fileNeedsRecoverySignIn(file) &&
@@ -37,18 +46,39 @@ export function useQuotaAutoRefresh(
     const openedAt = opened.current;
     if (quota?.status === 'loading' || quota?.refreshing) return;
     let timer: number | undefined;
+    let hintTimer: number | undefined;
+    let hintRequest: AbortController | undefined;
+    let disposed = false;
+    // Ask only the local gateway for recovery. It coalesces usage checks with
+    // real requests. Keep the reset/deadline timer independent of this hint.
+    const watch = async () => {
+      if (!recoveryIndex || disposed || document.hidden || !navigator.onLine || hintRequest) return;
+      hintRequest = new AbortController();
+      const refresh = await authFilesApi
+        .checkCodexRecovery(recoveryIndex, hintRequest.signal)
+        .catch(() => false);
+      hintRequest = undefined;
+      if (disposed || document.hidden || !navigator.onLine) return;
+      if (refresh) {
+        void readQuota(file, adapter, { immediate: true });
+      } else {
+        hintTimer = window.setTimeout(watch, 5000);
+      }
+    };
     const schedule = () => {
       window.clearTimeout(timer);
+      window.clearTimeout(hintTimer);
       if (document.hidden || !navigator.onLine) return;
-      timer = window.setTimeout(
-        () => {
-          if (document.hidden || !navigator.onLine) return;
-          // The browser may round a timer down or the wall clock can move backwards.
-          if (quotaRefreshDelay(quota, Date.now(), openedAt) > 0) return schedule();
-          void readQuota(file, adapter, { openedAt });
-        },
-        quotaRefreshDelay(quota, Date.now(), openedAt)
-      );
+      const delay = quotaRefreshDelay(quota, Date.now(), openedAt);
+      if (recoveryIndex && !hintRequest && delay > 5000) {
+        hintTimer = window.setTimeout(watch, 5000);
+      }
+      timer = window.setTimeout(() => {
+        if (document.hidden || !navigator.onLine) return;
+        // The browser may round a timer down or the wall clock can move backwards.
+        if (quotaRefreshDelay(quota, Date.now(), openedAt) > 0) return schedule();
+        void readQuota(file, adapter, { openedAt });
+      }, delay);
     };
     schedule();
     document.addEventListener('visibilitychange', schedule);
@@ -57,6 +87,9 @@ export function useQuotaAutoRefresh(
     window.addEventListener('pageshow', schedule);
     window.addEventListener('focus', schedule);
     return () => {
+      disposed = true;
+      hintRequest?.abort();
+      window.clearTimeout(hintTimer);
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', schedule);
       window.removeEventListener('online', schedule);
@@ -64,11 +97,11 @@ export function useQuotaAutoRefresh(
       window.removeEventListener('pageshow', schedule);
       window.removeEventListener('focus', schedule);
     };
-  }, [active, adapter, confirming, disabled, eligible, file, quota, readQuota]);
+  }, [active, adapter, confirming, disabled, eligible, file, quota, readQuota, recoveryIndex]);
   const polling = active && eligible && !disabled && !confirming;
   const checkNow = () => {
     if (!polling || document.hidden || !navigator.onLine) return;
     void readQuota(file, adapter, { immediate: true });
   };
-  return { eligible, polling, checkNow };
+  return { eligible, polling, checkNow, watchingRecovery: Boolean(recoveryIndex) };
 }

@@ -38,10 +38,12 @@ const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== 
 export function QuotaUpdatedAt({
   quota,
   polling,
+  watchingRecovery,
   onCheck,
 }: {
   quota?: QuotaCardState;
   polling: boolean;
+  watchingRecovery: boolean;
   onCheck: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -70,11 +72,16 @@ export function QuotaUpdatedAt({
               <>
                 {' '}
                 ·{' '}
-                {t('quota_management.recovery_next', {
-                  time: new Date(quota.nextCheckAt).toLocaleTimeString(i18n.language, {
-                    hour12: false,
-                  }),
-                })}
+                {t(
+                  watchingRecovery
+                    ? 'quota_management.recovery_watch'
+                    : 'quota_management.recovery_next',
+                  {
+                    time: new Date(quota.nextCheckAt).toLocaleTimeString(i18n.language, {
+                      hour12: false,
+                    }),
+                  }
+                )}
               </>
             ) : (
               <NextCheck at={quota.nextCheckAt} />

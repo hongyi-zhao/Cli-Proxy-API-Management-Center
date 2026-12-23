@@ -1691,6 +1691,7 @@
   "quota_management": {
     "check_now": "지금 조회",
     "recovery_next": "할당량 소진 · {{time}} 재확인",
+    "recovery_watch": "할당량 소진 · 복구 자동 확인 중 · {{time}} 상세 정보 갱신",
     "check_recovery": "복구 확인",
     "recovery_hint": "할당량 조기 복구, 크레딧 충전 또는 초기화 횟수 추가 여부를 확인합니다. 크레딧이나 초기화 횟수를 사용하지 않습니다.",
     "next_check": "{{duration}} 후 조회",

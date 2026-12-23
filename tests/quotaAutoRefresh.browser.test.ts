@@ -14,9 +14,11 @@ test.skipIf(!origin || !playwright)(
       let details = 0;
       let resetAt = 0;
       let grants = 0;
+      let hints = 0;
+      let recovered = false;
       const unexpected: string[] = [];
       const files = [
-        { name: 'active.json', type: 'codex', auth_index: '1' },
+        { name: 'active.json', type: 'codex', auth_index: '1', codex_recovery_check: false },
         { name: 'disabled.json', type: 'codex', auth_index: '2', disabled: true },
       ];
       await page.route(
@@ -27,6 +29,16 @@ test.skipIf(!origin || !playwright)(
         }) => {
           const request = route.request();
           const path = new URL(request.url()).pathname;
+          if (path.endsWith('/credentials/codex-recovery')) {
+            if (
+              request.method() !== 'GET' ||
+              new URL(request.url()).searchParams.get('auth_index') !== '1'
+            ) {
+              unexpected.push(path);
+            }
+            hints++;
+            return route.fulfill({ json: { refresh: recovered } });
+          }
           if (path.endsWith('/requests/api-call')) {
             const { authIndex, method, url } = request.postDataJSON();
             if (method !== 'GET' || authIndex !== '1') unexpected.push(method + ':' + authIndex);
@@ -208,6 +220,42 @@ test.skipIf(!origin || !playwright)(
       await page.clock.fastForward(16_000);
       await page.getByText('73%', { exact: true }).first().waitFor();
       expect(reads).toHaveLength(16);
+      expect(hints).toBe(0);
+      // A capable gateway can signal early recovery without repeating full
+      // reads or relying on the five-minute safety timer. Older gateways above
+      // retain their original behavior.
+      files[0].codex_recovery_check = true;
+      resetAt = Math.floor((await page.evaluate(() => Date.now())) / 1000) + 3600;
+      await page.reload();
+      await page
+        .getByText(/Watching for recovery/)
+        .first()
+        .waitFor();
+      await recovery.waitFor();
+      expect(reads).toHaveLength(17);
+      const hint = page.waitForResponse(/\/credentials\/codex-recovery/);
+      await page.clock.fastForward(5500);
+      await hint;
+      expect(hints).toBe(1);
+      expect(reads).toHaveLength(17);
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await page.clock.fastForward(65_000);
+      expect(hints).toBe(1);
+      recovered = true;
+      resetAt = 0;
+      await page.evaluate(() => {
+        Reflect.deleteProperty(document, 'hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await page.clock.fastForward(5500);
+      await check.waitFor({ timeout: 5000 });
+      expect(hints).toBe(2);
+      expect(reads).toHaveLength(18);
+      await page.clock.fastForward(6000);
+      expect(hints).toBe(2);
       expect(unexpected).toEqual([]);
     } finally {
       await browser.close();

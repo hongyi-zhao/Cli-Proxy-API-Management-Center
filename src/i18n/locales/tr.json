@@ -1691,6 +1691,7 @@
   "quota_management": {
     "check_now": "Şimdi kontrol et",
     "recovery_next": "Kota tükendi · Sonraki kontrol {{time}}",
+    "recovery_watch": "Kota tükendi · Yenilenme izleniyor · Ayrıntılar {{time}} itibarıyla güncellenir",
     "check_recovery": "Yenilenmeyi kontrol et",
     "recovery_hint": "Kota erken yenilendi mi, kredi veya sıfırlama hakkı eklendi mi kontrol eder. Kredi veya sıfırlama hakkı harcanmaz.",
     "next_check": "{{duration}} sonra kontrol edilecek",
