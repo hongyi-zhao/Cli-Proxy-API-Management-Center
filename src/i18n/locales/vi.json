@@ -1670,7 +1670,7 @@
     "windows_reset_credit": "Đặt lại thủ công",
     "windows_credit_granted": "Được cấp",
     "windows_credit_expires": "Hết hạn",
-    "windows_note_weekly": "Mỗi thanh là một cửa sổ quota đầy đủ, vẽ từ lúc mở đến lúc đặt lại. Các làn kết thúc cùng lúc sẽ cạnh tranh cùng ngày.",
+    "windows_note_weekly": "Đầu bên phải của mỗi thanh là thời điểm đặt lại. Nếu nhiều tài khoản hết hạn mức, hãy xem tài khoản nào được đặt lại trước.",
     "windows_note_session": "Mỗi thanh là một cửa sổ 5 giờ. Chỉ credential có cửa sổ đang đếm ngược mới được dự báo; các credential khác để trống thay vì bịa đặt.",
     "weekday_sun": "CN",
     "weekday_mon": "T2",

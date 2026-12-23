@@ -171,7 +171,7 @@ export function QuotaTimeline({
     mode === 'weekly'
       ? t('quota_management.windows_note_weekly', {
           defaultValue:
-            'Each bar is one full quota window, drawn from when it opened to when it resets. Lanes ending together compete for the same days.',
+            'Each bar ends at the reset time. If several accounts run out before then, check which one resets first.',
         })
       : t('quota_management.windows_note_session', {
           defaultValue:

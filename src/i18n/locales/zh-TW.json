@@ -1720,7 +1720,7 @@
     "windows_reset_credit": "主動重設",
     "windows_credit_granted": "取得時間",
     "windows_credit_expires": "過期時間",
-    "windows_note_weekly": "每條表示一個完整的配額視窗，從開啟到重設。同時結束的視窗會競用相同的日期。",
+    "windows_note_weekly": "橫條右端表示重設時間。若多個帳號都已用盡額度，可比較哪個帳號最先重設。",
     "windows_note_session": "每條表示一個 5 小時視窗。僅顯示有正在計時視窗的憑證，其餘保持為空。",
     "weekday_sun": "日",
     "weekday_mon": "一",

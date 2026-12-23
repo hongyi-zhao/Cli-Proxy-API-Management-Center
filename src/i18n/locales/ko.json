@@ -1727,7 +1727,7 @@
     "windows_reset_credit": "수동 초기화",
     "windows_credit_granted": "부여 일시",
     "windows_credit_expires": "만료 일시",
-    "windows_note_weekly": "각 막대는 시작된 시점부터 초기화될 때까지의 전체 할당량 윈도우 하나를 나타냅니다. 함께 끝나는 레인은 동일한 날짜를 두고 경쟁합니다.",
+    "windows_note_weekly": "막대 오른쪽 끝은 할당량 초기화 시점입니다. 여러 계정의 할당량을 모두 썼다면 어떤 계정이 먼저 초기화되는지 비교할 수 있습니다.",
     "windows_note_session": "각 막대는 5시간 윈도우 하나를 나타냅니다. 카운트다운 중인 윈도우가 있는 자격 증명만 투영할 수 있으며, 나머지는 임의로 만들어내지 않고 빈 상태로 유지됩니다.",
     "weekday_sun": "일",
     "weekday_mon": "월",

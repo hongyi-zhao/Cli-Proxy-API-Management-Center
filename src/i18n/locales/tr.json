@@ -1727,7 +1727,7 @@
     "windows_reset_credit": "Elle Sıfırlama",
     "windows_credit_granted": "Verildi",
     "windows_credit_expires": "Bitiş",
-    "windows_note_weekly": "Her Çubuk, Açıldığı Andan Sıfırlandığı Ana Kadar Çizilen Tam Bir Kota Penceresidir. Birlikte Biten Şeritler Aynı Günler için Yarışır.",
+    "windows_note_weekly": "Her çubuğun sağ ucu sıfırlama zamanını gösterir. Birden fazla hesabın kotası tükenirse hangisinin önce sıfırlanacağını karşılaştırabilirsiniz.",
     "windows_note_session": "Her Çubuk Bir 5 Saatlik Penceredir. Yalnızca Geri Sayım Yapan Penceresi Olan Kimlik Bilgileri Yansıtılabilir. Diğerleri Uydurulmak Yerine Boş Kalır.",
     "weekday_sun": "Paz",
     "weekday_mon": "Pzt",

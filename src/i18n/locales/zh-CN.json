@@ -1720,7 +1720,7 @@
     "windows_reset_credit": "主动重置",
     "windows_credit_granted": "获得时间",
     "windows_credit_expires": "过期时间",
-    "windows_note_weekly": "每条表示一个完整的额度窗口，从开启到重置。同时结束的窗口会争用相同的日期。",
+    "windows_note_weekly": "横条右端表示重置时间。若多个账号都已用尽额度，可对比哪个账号最先重置。",
     "windows_note_session": "每条表示一个 5 小时窗口。仅显示有正在计时窗口的凭证，其余保持为空。",
     "weekday_sun": "日",
     "weekday_mon": "一",
