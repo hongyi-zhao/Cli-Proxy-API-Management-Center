@@ -8,6 +8,7 @@
  */
 
 import { isModelExcluded } from '@/components/excludedModels/excludedModelRules';
+import { samePreference } from '@/utils/routingPreference';
 import type {
   RouteMember,
   RouteMemberState,
@@ -278,6 +279,7 @@ export function assignPriorities(
  * ------------------------------------------------------------------------------------------- */
 
 const SETTING_FIELDS: readonly (keyof RoutingSettings)[] = [
+  'preference',
   'strategy',
   'sessionAffinity',
   'requestRetry',
@@ -313,6 +315,11 @@ export function buildRoutingPlan(board: RoutingBoard, draft: RoutingDraft): Rout
   }
   const settings: Partial<RoutingSettings> = {};
   for (const field of SETTING_FIELDS) {
+    if (
+      field === 'preference' &&
+      samePreference(board.settings.preference, draft.settings.preference)
+    )
+      continue;
     if (draft.settings[field] !== board.settings[field]) {
       Object.assign(settings, { [field]: draft.settings[field] });
       changes.push({
@@ -484,7 +491,10 @@ export function resolveRoute(
     if (!hasActive && total > 0) {
       state = 'active';
       hasActive = true;
-      if (strategy !== 'fill-first') {
+      if (
+        strategy !== 'fill-first' &&
+        (!draft.settings.preference || draft.settings.preference.mode === 'off')
+      ) {
         for (const member of members) {
           const value = units.get(member.key);
           if (value !== undefined) member.share = Math.round((value / total) * 1000) / 10;

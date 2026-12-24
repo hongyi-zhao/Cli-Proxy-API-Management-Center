@@ -4,6 +4,7 @@ import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { FieldLabel } from '@/components/ui/FieldLabel';
 import { InfoTip } from '@/components/ui/Tooltip';
 import { ROUTING_STRATEGIES, type RoutingSettings, type RoutingStrategy } from '@/types/routing';
+import { PreferenceControl } from './PreferenceControl';
 import styles from '../RoutingPage.module.scss';
 
 const strategyKey = (strategy: RoutingStrategy) => strategy.replace(/-/g, '_');
@@ -12,6 +13,7 @@ const RETRY_MAX = 100;
 const CREDENTIALS_MAX = 1000;
 
 export interface PolicyPanelProps {
+  credentialLabels?: Record<string, string>;
   settings: RoutingSettings;
   disabled?: boolean;
   onChange: (next: RoutingSettings) => void;
@@ -41,7 +43,12 @@ function StrategyMark({ strategy }: { strategy: RoutingStrategy }) {
   );
 }
 
-export function PolicyPanel({ settings, disabled = false, onChange }: PolicyPanelProps) {
+export function PolicyPanel({
+  settings,
+  credentialLabels,
+  disabled = false,
+  onChange,
+}: PolicyPanelProps) {
   const { t } = useTranslation();
   const id = useId();
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -84,6 +91,13 @@ export function PolicyPanel({ settings, disabled = false, onChange }: PolicyPane
         </h2>
         <InfoTip content={t('routing.policy_subtitle')} label={t('routing.policy_title')} />
       </div>
+
+      <PreferenceControl
+        labels={credentialLabels}
+        value={settings.preference}
+        disabled={disabled}
+        onChange={(preference) => update({ preference })}
+      />
 
       <section className={styles.policySection}>
         <div className={styles.policyLabelRow}>

@@ -14,6 +14,7 @@ import type { AuthFileItem } from '@/types/authFile';
 import {
   ROUTING_COMPAT_FAMILY,
   ROUTING_KEY_FAMILIES,
+  type PreferenceCandidate,
   type RoutingBoard,
   type RoutingKeyFamily,
   type RoutingMember,
@@ -23,6 +24,7 @@ import {
 } from '@/types/routing';
 import { maskApiKey } from '@/utils/format';
 import { isRecord } from '@/utils/helpers';
+import { normalizePreference, preferencePatch, samePreference } from '@/utils/routingPreference';
 
 const MODEL_REQUEST_CONCURRENCY = 4;
 
@@ -105,7 +107,9 @@ export function normalizeRoutingStrategy(value: unknown): RoutingStrategy {
 
 export function readRoutingSettings(raw: unknown): RoutingSettings {
   const routing = readPath(raw, ['routing']);
+  const preference = normalizePreference(readPath(routing, ['preference']));
   return {
+    ...(preference ? { preference } : {}),
     strategy: normalizeRoutingStrategy(readPath(routing, ['strategy'])),
     sessionAffinity: readPath(routing, ['session-affinity']) === true,
     requestRetry: Math.max(0, readInteger(readPath(routing, ['retry', 'request-retry'])) ?? 0),
@@ -271,9 +275,38 @@ function credentialMember(file: AuthFileItem): RoutingMember | null {
   };
 }
 
+function credentialLabels(raw: unknown, files: readonly AuthFileItem[]) {
+  const labels: Record<string, string> = {};
+  const add = (index: unknown, label: string) => {
+    if (typeof index === 'string' && /^[a-f0-9]{16}$/i.test(index) && label) labels[index] = label;
+  };
+  for (const family of [...ROUTING_KEY_FAMILIES, ROUTING_COMPAT_FAMILY]) {
+    for (const group of readGroups(raw, family)) {
+      if (!isRecord(group)) continue;
+      const name = readText(group.name) || readHost(group['base-url']) || family;
+      add(group.auth_index, name);
+      if (!Array.isArray(group.keys)) continue;
+      group.keys.forEach((key, slot) => {
+        if (!isRecord(key)) return;
+        add(
+          key.auth_index,
+          [name, '#' + (slot + 1), maskApiKey(readText(key['api-key']))].filter(Boolean).join(' · ')
+        );
+      });
+    }
+  }
+  for (const file of files)
+    add(
+      file.authIndex,
+      readText(file.email) || readText(file.projectId) || stripJsonExtension(file.name)
+    );
+  return labels;
+}
+
 /** Every schedulable member of the stored configuration and the credential list. */
 export function buildRoutingBoard(raw: unknown, files: readonly AuthFileItem[]): RoutingBoard {
   return {
+    credentialLabels: credentialLabels(raw, files),
     members: [
       ...ROUTING_KEY_FAMILIES.flatMap((family) => keyMembers(raw, family)),
       ...compatMembers(raw),
@@ -335,6 +368,11 @@ export function buildRoutingConfigPatch(
 
   const routing: Record<string, unknown> = {};
   const retry: Record<string, unknown> = {};
+  if (plan.settings.preference) {
+    const current = readRoutingSettings(latestRaw).preference;
+    if (!samePreference(current, board.settings.preference)) throw new RoutingConflictError();
+    routing.preference = preferencePatch(current, plan.settings.preference);
+  }
   if (plan.settings.strategy !== undefined) routing.strategy = plan.settings.strategy;
   if (plan.settings.sessionAffinity !== undefined) {
     routing['session-affinity'] = plan.settings.sessionAffinity;
@@ -463,6 +501,17 @@ async function forEachWithConcurrency<T>(
 }
 
 export const routingApi = {
+  async preferenceCandidates(): Promise<PreferenceCandidate[]> {
+    const assertConnection = guardConfigConnection();
+    const { candidates } = await apiClient.get<{ candidates: PreferenceCandidate[] }>(
+      '/routing/preference-hints'
+    );
+    assertConnection();
+    if (!Array.isArray(candidates)) throw new RoutingConflictError();
+    return candidates.filter(
+      (row) => row && typeof row.index === 'string' && /^[a-f0-9]{16}$/i.test(row.index)
+    );
+  },
   /** The stored v8 configuration document, unnormalized. */
   getRawConfig: () => apiClient.get<unknown>('/config'),
 

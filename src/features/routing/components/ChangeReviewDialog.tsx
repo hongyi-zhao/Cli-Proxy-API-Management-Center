@@ -2,10 +2,16 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { RoutingChange, RoutingMember } from '@/types/routing';
-import { SETTING_LABEL_KEYS, formatSettingValue, formatWeightValue } from '../format';
+import {
+  SETTING_LABEL_KEYS,
+  formatSettingValue,
+  formatWeightValue,
+  preferenceChanges,
+} from '../format';
 import styles from '../RoutingPage.module.scss';
 
 export interface ChangeReviewDialogProps {
+  credentialLabels?: Record<string, string>;
   open: boolean;
   changes: readonly RoutingChange[];
   members: ReadonlyMap<string, RoutingMember>;
@@ -16,6 +22,7 @@ export interface ChangeReviewDialogProps {
 
 export function ChangeReviewDialog({
   open,
+  credentialLabels,
   changes,
   members,
   saving,
@@ -26,6 +33,8 @@ export function ChangeReviewDialog({
 
   const describe = (change: RoutingChange): string => {
     if (change.kind === 'setting') {
+      if (change.field === 'preference')
+        return preferenceChanges(t, change.from, change.to, credentialLabels);
       return t('routing.change_setting', {
         name: t(SETTING_LABEL_KEYS[change.field]),
         from: formatSettingValue(t, change.field, change.from),

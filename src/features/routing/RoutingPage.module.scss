@@ -583,6 +583,38 @@ $label-x: $tier-pad + 1px + $index-size + 10px; // where tier names begin
   color: var(--text-secondary);
 }
 
+.prefBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.prefRow {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  margin: 0;
+
+  legend {
+    padding: 0 4px;
+    max-width: 100%;
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.prefFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr));
+  gap: 10px;
+  > * {
+    min-width: 0;
+    margin-bottom: 0;
+  }
+}
+
 .weightList {
   display: flex;
   flex-direction: column;

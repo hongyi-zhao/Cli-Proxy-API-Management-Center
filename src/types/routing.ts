@@ -94,7 +94,43 @@ export interface RoutingMember {
   location: RoutingMemberLocation;
 }
 
+export const PREFERENCE_MODES = [
+  'off',
+  'preferred',
+  'ordered',
+  'balanced',
+  'earliest-reset',
+  'earliest-expiry',
+  'free-first',
+  'lowest-cost',
+] as const;
+
+export interface RoutingProfile {
+  order?: number;
+  cost?: number;
+  free?: boolean;
+  remaining?: number;
+  'reset-at'?: string;
+  'expires-at'?: string;
+}
+
+export interface RoutingPreference {
+  mode: (typeof PREFERENCE_MODES)[number];
+  preferred?: string;
+  accounts?: Record<string, RoutingProfile>;
+}
+
+export interface PreferenceCandidate extends RoutingProfile {
+  index: string;
+  provider: string;
+  prefix?: string;
+  email?: string;
+  disabled?: boolean;
+  'observed-at'?: string;
+}
+
 export interface RoutingSettings {
+  preference?: RoutingPreference;
   strategy: RoutingStrategy;
   sessionAffinity: boolean;
   requestRetry: number;
@@ -103,6 +139,8 @@ export interface RoutingSettings {
 }
 
 export interface RoutingBoard {
+  /** Safe display names indexed by the gateway's opaque credential ID. */
+  credentialLabels?: Record<string, string>;
   members: RoutingMember[];
   settings: RoutingSettings;
   forceModelPrefix: boolean;

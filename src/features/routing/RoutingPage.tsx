@@ -102,7 +102,9 @@ export function RoutingPage() {
     const known = catalogRef.current;
     // Each board load retries failed lookups (null), but keeps successful empty lists.
     const channels = neededChannels(next).filter((channel) => known.channels[channel] == null);
-    const credentials = neededCredentialModels(next).filter((name) => known.credentials[name] == null);
+    const credentials = neededCredentialModels(next).filter(
+      (name) => known.credentials[name] == null
+    );
     const total = channels.length + credentials.length;
     if (total === 0) {
       setModelProgress(null);
@@ -374,7 +376,12 @@ export function RoutingPage() {
             onEditWeights={handleEditWeights}
           />
         </section>
-        <PolicyPanel settings={draft.settings} disabled={saving} onChange={handleSettings} />
+        <PolicyPanel
+          settings={draft.settings}
+          credentialLabels={board.credentialLabels}
+          disabled={saving}
+          onChange={handleSettings}
+        />
       </div>
     );
   };
@@ -405,6 +412,7 @@ export function RoutingPage() {
         <ChangeReviewDialog
           open={reviewOpen}
           changes={plan.changes}
+          credentialLabels={board?.credentialLabels}
           members={members}
           saving={saving}
           onConfirm={() => void save()}
