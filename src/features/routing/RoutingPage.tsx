@@ -42,6 +42,7 @@ import {
   moveMember,
   neededChannels,
   neededCredentialModels,
+  neededKeyModels,
   resolveRoute,
   stepMember,
 } from './logic';
@@ -105,14 +106,15 @@ export function RoutingPage() {
     const credentials = neededCredentialModels(next).filter(
       (name) => known.credentials[name] == null
     );
-    const total = channels.length + credentials.length;
+    const keys = neededKeyModels(next).filter((index) => known.keys?.[index] == null);
+    const total = channels.length + credentials.length + keys.length;
     if (total === 0) {
       setModelProgress(null);
       return;
     }
     let done = 0;
     setModelProgress({ done, total });
-    const record = (kind: 'channels' | 'credentials', id: string, models: string[] | null) => {
+    const record = (kind: keyof RoutingModelCatalog, id: string, models: string[] | null) => {
       if (!isCurrent()) return;
       done += 1;
       catalogRef.current = {
@@ -123,6 +125,7 @@ export function RoutingPage() {
       setModelProgress(done >= total ? null : { done, total });
     };
     void routingApi.loadChannelModels(channels, (id, models) => record('channels', id, models));
+    void routingApi.loadKeyModels(keys, (id, models) => record('keys', id, models));
     void routingApi.loadCredentialModels(credentials, (id, models) =>
       record('credentials', id, models)
     );

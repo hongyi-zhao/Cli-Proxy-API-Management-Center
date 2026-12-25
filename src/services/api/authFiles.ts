@@ -322,7 +322,9 @@ const normalizeAuthFileEntry = (
     useSiwc: entry.use_siwc === true,
     siwcBound: entry.siwc_bound === true,
     siwcStatus:
-      entry.siwc_status === 'off' || entry.siwc_status === 'valid' || entry.siwc_status === 'invalid'
+      entry.siwc_status === 'off' ||
+      entry.siwc_status === 'valid' ||
+      entry.siwc_status === 'invalid'
         ? entry.siwc_status
         : undefined,
     siwcExpiresAt: readTextField(entry, 'siwc_expires_at') || undefined,
@@ -732,8 +734,7 @@ export const authFilesApi = {
     );
   },
 
-  deleteOauthModelAlias: (channel: string) =>
-    updateOauthProviderMap('model-alias', channel),
+  deleteOauthModelAlias: (channel: string) => updateOauthProviderMap('model-alias', channel),
 
   // Get models supported by the credential
   async getModelsForAuthFile(
@@ -746,6 +747,14 @@ export const authFilesApi = {
     return Array.isArray(models)
       ? (models as { id: string; display_name?: string; type?: string; owned_by?: string }[])
       : [];
+  },
+
+  // Get the models registered for a configured API key
+  async getModelsForAuthIndex(authIndex: string): Promise<{ id: string }[]> {
+    const data = await apiClient.get<Record<string, unknown>>(
+      `/credentials/models?auth_index=${encodeURIComponent(authIndex)}`
+    );
+    return Array.isArray(data.models) ? (data.models as { id: string }[]) : [];
   },
 
   // Get model definitions for the specified channel

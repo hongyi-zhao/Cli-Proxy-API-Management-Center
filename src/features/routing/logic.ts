@@ -344,6 +344,7 @@ export function memberModels(member: RoutingMember, catalog: RoutingModelCatalog
   if (source.type === 'list') models = source.models;
   else if (source.type === 'none') models = [];
   else if (source.type === 'channel') models = catalog.channels[source.channel] ?? null;
+  else if (source.type === 'key') models = catalog.keys?.[source.authIndex] ?? null;
   else models = catalog.credentials[source.name] ?? null;
   if (!models) return null;
   return member.excludedModels.length
@@ -363,8 +364,9 @@ export function memberServesModel(
 ): boolean {
   const requested = model.trim().toLowerCase();
   const known = (id: string) => models.some((entry) => entry.toLowerCase() === id);
-  // The credential endpoint returns registry ids with prefix policy already applied.
-  if (member.modelSource.type === 'credential') return known(requested);
+  // Registry ids come with prefix policy already applied.
+  if (member.modelSource.type === 'credential' || member.modelSource.type === 'key')
+    return known(requested);
   const prefix = member.prefix.toLowerCase();
   if (prefix) {
     if (requested.startsWith(`${prefix}/`) && known(requested.slice(prefix.length + 1))) {
@@ -523,6 +525,13 @@ export function neededChannels(board: RoutingBoard): string[] {
 export function neededCredentialModels(board: RoutingBoard): string[] {
   return board.members.flatMap((member) =>
     member.modelSource.type === 'credential' && !member.disabled ? [member.modelSource.name] : []
+  );
+}
+
+/** Configured keys whose registered models the board needs. */
+export function neededKeyModels(board: RoutingBoard): string[] {
+  return board.members.flatMap((member) =>
+    member.modelSource.type === 'key' && !member.disabled ? [member.modelSource.authIndex] : []
   );
 }
 

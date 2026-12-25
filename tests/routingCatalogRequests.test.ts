@@ -5,6 +5,7 @@ import { routingApi } from '../src/services/api/routing';
 
 for (const [load, method] of [
   ['loadCredentialModels', 'getModelsForAuthFile'],
+  ['loadKeyModels', 'getModelsForAuthIndex'],
   ['loadChannelModels', 'getModelDefinitions'],
 ] as const) {
   test(`${load} abandons queued requests and results on connection change`, async () => {

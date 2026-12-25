@@ -125,6 +125,8 @@ const readGroups = (raw: unknown, family: string): unknown[] => {
   return Array.isArray(groups) ? groups : [];
 };
 
+const AUTH_INDEX = /^[a-f0-9]{16}$/i;
+
 /** A position only identifies a native key when its group and key identity are unique. */
 function uniqueKeyIdentities(groups: readonly unknown[]): Map<unknown, string> {
   const owners = new Map<string, Record<string, unknown>>();
@@ -184,7 +186,9 @@ function keyMembers(raw: unknown, family: RoutingKeyFamily): RoutingMember[] {
         modelSource:
           models.length > 0
             ? { type: 'list', models }
-            : { type: 'channel', channel: KEY_FAMILY_CHANNELS[family] },
+            : AUTH_INDEX.test(readText(key.auth_index))
+              ? { type: 'key', authIndex: readText(key.auth_index) }
+              : { type: 'channel', channel: KEY_FAMILY_CHANNELS[family] },
         unavailable: false,
         cooldowns: null,
         location: {
@@ -540,6 +544,17 @@ export const routingApi = {
     forEachWithConcurrency(
       names,
       async (name) => modelIds(await authFilesApi.getModelsForAuthFile(name)),
+      onResult
+    ),
+
+  /** Live registry model ids per configured key; a key that cannot be read reports null. */
+  loadKeyModels: (
+    indices: readonly string[],
+    onResult: (index: string, models: string[] | null) => void
+  ) =>
+    forEachWithConcurrency(
+      indices,
+      async (index) => modelIds(await authFilesApi.getModelsForAuthIndex(index)),
       onResult
     ),
 

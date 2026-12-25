@@ -55,7 +55,9 @@ export type RoutingMemberLocation =
 export type RoutingModelSource =
   /** Configured model list (alias, or name), already final. */
   | { type: 'list'; models: string[] }
-  /** No configured list: CPA registers the channel's built-in models. */
+  /** No configured list: the registry's live list for this key. */
+  | { type: 'key'; authIndex: string }
+  /** No configured list and no key index: CPA registers the channel's built-in models. */
   | { type: 'channel'; channel: string }
   /** Credentials: the registry's live list from `/credentials/models`. */
   | { type: 'credential'; name: string }
@@ -167,6 +169,8 @@ export type RoutingDropTarget = { kind: 'tier'; tierId: string } | { kind: 'gap'
 export interface RoutingModelCatalog {
   channels: Record<string, string[] | null>;
   credentials: Record<string, string[] | null>;
+  /** Configured keys without a model list, by gateway index. */
+  keys?: Record<string, string[] | null>;
 }
 
 export type RoutingChange =

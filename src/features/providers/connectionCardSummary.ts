@@ -48,7 +48,8 @@ export function connectionCardSummary(
   }
 
   return {
-    modelCount: group.models?.length ?? 0,
+    modelCount:
+      group.models?.length || new Set(section.members.flatMap((member) => member.models)).size,
     headerCount: Object.keys(group.headers ?? {}).length,
     priority: group.priority ?? 0,
     activeKeyCount,

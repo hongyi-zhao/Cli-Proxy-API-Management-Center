@@ -25,6 +25,7 @@ import {
 } from './resourceView';
 import { APIKEY_FUN_DISPLAY_NAME } from './sponsor';
 import { isSponsorPartialMutationError } from './sponsorMutationRecovery';
+import { useLiveModels } from './useLiveModels';
 import { useProviderWorkbench } from './useProviderWorkbench';
 import {
   getProviderFilterState,
@@ -128,7 +129,8 @@ export function ProvidersWorkbenchPage({ fixedBrand }: ProvidersWorkbenchPagePro
     (uiState.activeBrand && groups.some((group) => group.id === uiState.activeBrand)
       ? uiState.activeBrand
       : (connectedGroups[0]?.id ?? stripGroups[0]?.id ?? 'gemini'));
-  const activeGroup = groups.find((group) => group.id === activeBrand) ?? groups[0] ?? null;
+  const configuredGroup = groups.find((group) => group.id === activeBrand) ?? groups[0] ?? null;
+  const activeGroup = useLiveModels(configuredGroup);
   const partnerBrands = useMemo(
     () =>
       partitionProviderGroups(groups)
